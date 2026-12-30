@@ -1,5 +1,5 @@
 # The phone's own workspace: its binding to the host and the core's rules. The core
-# (`../../crates`) is a workspace of its own; its crates come in by their paths and
+# (`../core/crates`) is a workspace of its own; its crates come in by their paths and
 # bring their versions, lints and dependencies from there.
 [workspace]
 resolver = "2"
@@ -11,7 +11,7 @@ edition = "2021"
 rust-version = "1.90"
 authors = ["Aperio Contributors"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/Timtam/Aperio"
+repository = "https://github.com/aperio-cal/mobile"
 description = "Aperio — the phone's door into the host and the core's rules, for Swift and Kotlin (UniFFI)."
 
 [lib]
@@ -39,15 +39,15 @@ cli = ["uniffi/cli"]
 
 [dependencies]
 # The engine, and what its open takes: the traits the phone fills.
-aperio-host = { path = "../../crates/aperio-host" }
-adapter-device-calendar = { path = "../../crates/adapter-device-calendar" }
-host-core = { path = "../../crates/host-core" }
-plugin-core = { path = "../../crates/plugin-core" }
-sync-engine = { path = "../../crates/sync-engine" }
+aperio-host = { path = "../core/crates/aperio-host" }
+adapter-device-calendar = { path = "../core/crates/adapter-device-calendar" }
+host-core = { path = "../core/crates/host-core" }
+plugin-core = { path = "../core/crates/plugin-core" }
+sync-engine = { path = "../core/crates/sync-engine" }
 # The adapters, linked into this library: iOS loads none at run time. Listed one
 # by one (default-features off drops the `static` umbrella), so this build embeds
 # only what it ships. The built-in store is no plugin and not among them.
-host-plugins = { path = "../../crates/host-plugins", default-features = false, features = [
+host-plugins = { path = "../core/crates/host-plugins", default-features = false, features = [
     "caldav",
     "ical",
     "google",
@@ -63,7 +63,7 @@ host-plugins = { path = "../../crates/host-plugins", default-features = false, f
 ] }
 # The rules, asked while a view is drawn. `collation` for the order of a list,
 # `zones` for the offsets in the list of time zones.
-cal-core = { path = "../../crates/cal-core", features = ["collation", "zones"] }
+cal-core = { path = "../core/crates/cal-core", features = ["collation", "zones"] }
 serde_json = "1"
 thiserror = "1"
 # The runtime every call is waited for on.
@@ -78,7 +78,7 @@ uniffi = "0.31.1"
 # The host's database is a real file: its readers have connections of their own.
 tempfile = "3"
 # No error text of the binding is written by hand.
-marker-text = { path = "../../crates/marker-text" }
+marker-text = { path = "../core/crates/marker-text" }
 
 # As in the core's workspace, which says why.
 [lints.clippy]

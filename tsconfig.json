@@ -4,9 +4,11 @@
     "strict": true,
     "resolveJsonModule": true,
     "paths": {
-      "@aperio/locales/*": ["../locales/*"],
-      "@aperio/shared": ["../shared/index.ts"],
-      "@aperio/shared/*": ["../shared/*"]
+      "@aperio/locales/*": ["./core/locales/*"],
+      "@aperio/shared": ["./core/shared/index.ts"],
+      "@aperio/shared/*": ["./core/shared/*"]
     }
-  }
+  },
+  // Expo's own, and the core: of that only what is imported is this app's to check.
+  "exclude": ["node_modules", "babel.config.js", "metro.config.js", "jest.config.js", "android", "ios", "core"]
 }

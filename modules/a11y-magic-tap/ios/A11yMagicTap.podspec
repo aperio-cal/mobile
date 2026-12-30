@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary        = 'VoiceOver magic-tap (two-finger double-tap) container for Aperio'
   s.description    = 'A pass-through Expo view that overrides accessibilityPerformMagicTap so a screen can run its primary action on a VoiceOver two-finger double-tap. Reacts Native onMagicTap prop is unwired on the New Architecture, so this bypasses it natively.'
   s.author         = 'Aperio Contributors'
-  s.homepage       = 'https://github.com/Timtam/aperio'
+  s.homepage       = 'https://github.com/aperio-cal/mobile'
   s.platforms      = {
     :ios => '16.4'
   }

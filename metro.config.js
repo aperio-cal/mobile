@@ -18,8 +18,8 @@ const config = getDefaultConfig(__dirname);
 // Neither asks for a package of its own; the resolver root below is for what Babel adds.
 //
 // We still watch the real folders so edits to the shared code hot-reload in dev.
-const localesDir = path.resolve(__dirname, '..', 'locales');
-const sharedDir = path.resolve(__dirname, '..', 'shared');
+const localesDir = path.resolve(__dirname, 'core', 'locales');
+const sharedDir = path.resolve(__dirname, 'core', 'shared');
 config.watchFolders = [...(config.watchFolders ?? []), localesDir, sharedDir];
 
 // Babel writes imports of its helpers (`@babel/runtime`) into the compiled files of
@@ -34,6 +34,9 @@ config.resolver.nodeModulesPaths = [
 config.resolver.blockList = [
   ...[config.resolver.blockList ?? []].flat(),
   /(^|[/\\])rust[/\\]target[/\\]/,
+  // Of the core the app needs its texts and what is shared; it is built nowhere in here.
+  // Only the folder of that name in here: a package has one as well.
+  new RegExp('^' + path.join(__dirname, 'core').replace(/[^\w]/g, '\\$&') + '[/\\\\](target|crates|web|node_modules)[/\\\\]'),
 ];
 
 module.exports = config;

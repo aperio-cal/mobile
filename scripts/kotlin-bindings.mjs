@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Generate the UniFFI Kotlin bindings from cal-ffi (`mobile/rust`), into the place the
+ * Generate the UniFFI Kotlin bindings from cal-ffi (`rust/`), into the place the
  * Android module compiles them from:
- * `mobile/modules/cal-ffi/android/src/main/java/uniffi/` (gitignored, TODO 89a).
+ * `modules/cal-ffi/android/src/main/java/uniffi/` (gitignored, TODO 89a).
  *
  * They used to be checked in, and nothing refreshed them but a manual step:
  * the vendoring step that rebuilds the native `.so` did not, so a stale file
@@ -25,7 +25,7 @@
  * release library until 2026-11-09 and got nothing; its first build without
  * a committed copy failed on that.
  *
- * Run: node mobile/scripts/kotlin-bindings.mjs
+ * Run: node scripts/kotlin-bindings.mjs
  */
 
 import { execFileSync } from 'node:child_process';

@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary        = 'VoiceOver three-finger-swipe pager container for Aperio'
   s.description    = 'A pass-through Expo view that overrides accessibilityScroll: so the calendar views page on a VoiceOver three-finger swipe without the default "page X of N" announcement.'
   s.author         = 'Aperio Contributors'
-  s.homepage       = 'https://github.com/Timtam/aperio'
+  s.homepage       = 'https://github.com/aperio-cal/mobile'
   s.platforms      = {
     :ios => '16.4'
   }

@@ -1,0 +1,10 @@
+# A pull request here whenever the core has moved on; its checks say whether the app goes along.
+# Which adapters it takes, and at which commit, is decided by hand.
+version: 2
+updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: core

@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
-    "@aperio/locales": "file:../locales",
-    "@aperio/shared": "file:../shared",
+    "@aperio/locales": "file:core/locales",
+    "@aperio/shared": "file:core/shared",
     "@bacons/apple-targets": "^5.0.0",
     "@bottom-tabs/react-navigation": "^1.5.0",
     "@expo/ui": "~58.0.30",
@@ -63,7 +63,7 @@
     "check:bindings": "node scripts/check-ffi-bridges.mjs",
     "android": "npm run check:bindings && expo run:android",
     "ios": "expo run:ios",
-    "build:wasm": "wasm-pack build ../crates/cal-core-wasm --target web --out-dir pkg",
+    "build:wasm": "wasm-pack build core/crates/cal-core-wasm --target web --out-dir pkg",
     "test": "npm run build:wasm && vitest run",
     "postinstall": "patch-package"
   },

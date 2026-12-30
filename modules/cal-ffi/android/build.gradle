@@ -46,7 +46,7 @@ dependencies {
   // apps since 2025-11-01 and for updates since 2026-05-01 — so 5.14.0 made the
   // bundle unshippable regardless of how our own Rust library was built.
   // Verified with `llvm-objdump -p`: 5.14.0's x86_64, armeabi-v7a and x86
-  // variants report `align 2**12`. See mobile/PLAY_RELEASE.md section 2.1.
+  // variants report `align 2**12`. See PLAY_RELEASE.md section 2.1.
   implementation "net.java.dev.jna:jna:5.17.0@aar"
   // Android Keystore-wrapped EncryptedSharedPreferences backs the
   // KeychainBridge (AndroidKeychain.kt) — account credentials never sit in

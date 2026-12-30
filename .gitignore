@@ -52,16 +52,16 @@ yarn-error.*
 # cal-ffi native libs are built by cargo-ndk (regenerable; not committed)
 /modules/cal-ffi/android/src/main/jniLibs/
 
-# cal-ffi Android: the UniFFI Kotlin bindings, generated from mobile/rust by
+# cal-ffi Android: the UniFFI Kotlin bindings, generated from rust/ by
 # scripts/kotlin-bindings.mjs (also run by check:bindings and npm run android)
-# and by the mobile-android-play workflow next to the release .so (TODO 89a).
+# and by the android-play workflow next to the release .so (TODO 89a).
 # Like the Swift bindings, a committed copy can only be stale. The workflow
 # strips this rule before eas-cli archives the working tree, so keep it
 # spelled exactly like this.
 /modules/cal-ffi/android/src/main/java/uniffi/
 
 # cal-ffi iOS: the XCFramework and the UniFFI Swift bindings are built fresh by
-# the mobile-ios-testflight workflow on a macOS runner (regenerable; not
+# the ios-testflight workflow on a macOS runner (regenerable; not
 # committed — a committed copy can only be stale). The two header files are
 # bindgen output the framework already carries inside its Headers/; a top-level
 # copy is a stray. The workflow strips the first two rules before eas-cli
@@ -75,3 +75,10 @@ yarn-error.*
 /modules/*/android/build/
 /modules/*/android/.cxx/
 /modules/*/android/.gradle/
+
+# Real client ids and secrets for local builds belong into core/, which ignores them.
+# Should they end up here, they stay here as well.
+.env
+/oauth-clients.local.env*
+.claude/settings.local.json
+.claude/worktrees/

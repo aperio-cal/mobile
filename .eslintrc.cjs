@@ -14,7 +14,7 @@ module.exports = {
     ecmaFeatures: { jsx: true },
   },
   plugins: ['@typescript-eslint', 'react-refresh'],
-  ignorePatterns: ['dist', 'node_modules', 'rust', 'modules/*/android', 'modules/*/ios'],
+  ignorePatterns: ['dist', 'node_modules', 'core', 'rust', 'modules/*/android', 'modules/*/ios'],
   overrides: [
     {
       // CommonJS build/config tooling (Metro/Babel configs, Expo config plugins)

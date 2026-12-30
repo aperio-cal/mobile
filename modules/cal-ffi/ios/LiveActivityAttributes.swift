@@ -4,8 +4,8 @@ import Foundation
 // The shape of an Aperio Live Activity (DESIGN-live-activities.md).
 //
 // This file exists twice, byte for byte: in the app's native module
-// (mobile/modules/cal-ffi/ios), which starts and changes activities, and in the
-// widget extension (mobile/targets/widget), which draws them. The two targets
+// (modules/cal-ffi/ios), which starts and changes activities, and in the
+// widget extension (targets/widget), which draws them. The two targets
 // share no source, and ActivityKit pairs them by type name and Codable shape:
 // a difference starts activities nothing can draw. src/intl/liveActivityWire
 // .test.ts keeps the copies identical and in step with what

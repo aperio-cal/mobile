@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary        = 'Aperio cal-core via UniFFI (iOS)'
   s.description    = 'Exposes cal-core domain logic to the RN app through the UniFFI Swift bindings, backed by an XCFramework built by the cal-ffi-ios GitHub Actions workflow.'
   s.author         = 'Aperio Contributors'
-  s.homepage       = 'https://github.com/Timtam/aperio'
+  s.homepage       = 'https://github.com/aperio-cal/mobile'
   s.platforms      = {
     :ios => '16.4'
   }

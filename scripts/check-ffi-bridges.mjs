@@ -52,7 +52,7 @@
  * Only methods a bridge actually calls are checked, so a Rust method no phone
  * uses is nobody's problem here.
  *
- * Run: node mobile/scripts/check-ffi-bridges.mjs
+ * Run: node scripts/check-ffi-bridges.mjs
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -64,7 +64,7 @@ import { BINDINGS_FILE, generateKotlinBindings } from './kotlin-bindings.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const MOBILE = join(here, '..');
 /** Where the core is, whose contracts the bridges keep. */
-const CORE = join(MOBILE, '..');
+const CORE = join(MOBILE, 'core');
 
 /** Every source of cal-ffi, one text: the exports stand beside what they belong to. */
 const CAL_FFI = join(MOBILE, 'rust/src');
@@ -292,7 +292,7 @@ if (!process.argv.includes('--use-existing')) {
     `--use-existing, but there are no Kotlin bindings at
   ${BINDINGS}
 ` +
-      'Generate them first (node mobile/scripts/kotlin-bindings.mjs), or run without the flag.',
+      'Generate them first (node scripts/kotlin-bindings.mjs), or run without the flag.',
   );
   process.exit(1);
 }
@@ -317,7 +317,7 @@ for (const [name, count] of rustFree) {
   const declaredFree = bindingFreeArity(bindingsText, name);
   if (declaredFree === null) {
     problems.push(
-      `mobile/rust exports the free function ${name}(), which the generated ` +
+      `rust/ exports the free function ${name}(), which the generated ` +
         'bindings do not declare — they came from another source, or this check ' +
         'reads the export differently from UniFFI',
     );
@@ -333,7 +333,7 @@ for (const [name, count] of rustFree) {
   if (declaredFree !== count) {
     problems.push(
       `the generated bindings declare ${name}() with ${declaredFree} argument(s), ` +
-        `but mobile/rust declares ${count} — the bindings came from another source`,
+        `but rust/ declares ${count} — the bindings came from another source`,
     );
   }
 }
@@ -365,7 +365,7 @@ for (const [name, count] of new Map([...kotlin, ...swift])) {
     const which = kotlin.get(name) === count ? 'Android' : 'iOS';
     problems.push(
       `the ${which} bridge passes ${count} argument(s) to host.${name}(), ` +
-        `but mobile/rust declares ${rust.get(name)}`,
+        `but rust/ declares ${rust.get(name)}`,
     );
   }
 }
@@ -375,7 +375,7 @@ for (const [name, count] of declared) {
   if (rust.get(name) !== count) {
     problems.push(
       `the generated bindings declare host.${name}() with ${count} argument(s), ` +
-        `but mobile/rust declares ${rust.get(name)} — the bindings came from another source`,
+        `but rust/ declares ${rust.get(name)} — the bindings came from another source`,
     );
   }
 }
@@ -849,7 +849,7 @@ for (const [trait, methods] of traits) {
         } else if (implemented.get(name) !== count) {
           problems.push(
             `the ${label} class ${cls} implements ${trait}.${name}() with ` +
-              `${implemented.get(name)} argument(s), but mobile/rust declares ${count}`,
+              `${implemented.get(name)} argument(s), but rust/ declares ${count}`,
           );
         }
       }
@@ -1259,7 +1259,7 @@ if (surface.length > 0) {
       'CalFfiModule.swift: with AsyncFunction when it returns a Promise, with Function\n' +
       "otherwise, and with one closure parameter per declared parameter (expo's\n" +
       'trailing Promise parameter does not count). A function one platform lacks on\n' +
-      'purpose goes into ONLY_ON in mobile/scripts/check-ffi-bridges.mjs, with its reason.\n' +
+      'purpose goes into ONLY_ON in scripts/check-ffi-bridges.mjs, with its reason.\n' +
       'A lane of the host (HostLane in cal-ffi) has a queue in both, in the map at the\n' +
       'top of the module.',
   );
@@ -1317,7 +1317,7 @@ console.log(
     `parameter count (${onlyOn}); both have a queue for each of the ` +
     `${hostLanes.length} lanes; ` +
     `${kotlin.size} Android and ${swift.size} iOS calls agree ` +
-    `with the generated bindings and with mobile/rust, and its ` +
+    `with the generated bindings and with rust/, and its ` +
     `${rustFree.size} exported free functions ` +
     `(${[...rustFree.keys()].sort().join(', ')}) are all declared there; ` +
     `the ${traits.size} interfaces Rust calls into (${traitMethods} methods) are ` +

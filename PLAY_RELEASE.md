@@ -6,7 +6,7 @@ Alle Angaben hier sind gegen Googles und Expos aktuelle Dokumentation geprüft.
 Wo die Quellen sich widersprechen, steht das ausdrücklich dabei — dann gilt:
 ausprobieren und dem Fehler folgen, nicht der Doku.
 
-Kommandos laufen alle aus `C:\scripts\aperio\mobile`, sofern nichts anderes
+Kommandos laufen alle aus dem Hauptordner dieses Repositorys, sofern nichts anderes
 dabeisteht. Das ist wichtig: `serviceAccountKeyPath` in `eas.json` wird gegen
 das **Arbeitsverzeichnis des Prozesses** aufgelöst, nicht gegen den Ort der
 `eas.json`.
@@ -90,12 +90,12 @@ Alle anderen rund 20 Bibliotheken sind sauber. Auch dein eigenes
 `libcal_ffi.so` ist bereits 16-KB-ausgerichtet (`align 2**14`) — das Risiko lag
 also nicht dort, wo man es vermutet.
 
-Behebung: JNA in `mobile/modules/cal-ffi/android/build.gradle` auf **5.17.0
+Behebung: JNA in `modules/cal-ffi/android/build.gradle` auf **5.17.0
 oder höher** heben. Der Fix stammt aus JNA-Issue #1647.
 
 ### 2.2 BLOCKER: zwei ABI-Splits ohne `libcal_ffi.so`
 
-`mobile/android/gradle.properties` paketiert vier Architekturen
+`android/gradle.properties` paketiert vier Architekturen
 (`armeabi-v7a,arm64-v8a,x86,x86_64`), der CI-Workflow baut den Rust-Kern aber
 nur für zwei:
 
@@ -127,7 +127,7 @@ sie unter anderem für "a calendar app that shows event notifications".
 Laufzeitabfrage, kein Nutzerschalter. Danach nimmt expo-notifications ohne
 Codeänderung den exakten Zweig.
 
-Eintragen in `mobile/app.json` unter `expo.android.permissions`:
+Eintragen in `app.json` unter `expo.android.permissions`:
 `"android.permission.USE_EXACT_ALARM"`.
 
 Restrisiko: ob ein Prüfer die Kalender-Einordnung akzeptiert, ist eine
@@ -158,7 +158,7 @@ plus Anfrage-Fluss — deutlich mehr Arbeit.
   und die Adaptive-Icon-Teile. Play braucht: Icon **exakt 512×512** PNG
   (≤1024 KB), Feature-Grafik **1024×500** (JPEG oder 24-Bit-PNG, **ohne**
   Alphakanal), mindestens **2 Handy-Screenshots** (320–3840 px Kantenlänge,
-  ohne Alpha). Die sieben Screenshots unter `mobile/.expo/` sind
+  ohne Alpha). Die sieben Screenshots unter `.expo/` sind
   gitignorierte Entwicklungsartefakte.
 
 Bereits in Ordnung, kein Handlungsbedarf: `targetSdk` ist über den
@@ -288,16 +288,16 @@ Beide Blocker aus Abschnitt 2 sind damit im Bundle nachweislich erledigt.
 
 Das Archiv enthält zusätzlich ein `apk/debug/app-debug.apk` mit 196 MB und
 Datum **17.06.2026** — also eine alte Debug-Ausgabe von der Entwicklermaschine,
-nicht vom Build-Server. Sie stammt aus `mobile/android/app/build/outputs/`, dem
+nicht vom Build-Server. Sie stammt aus `android/app/build/outputs/`, dem
 Prebuild-Verzeichnis, das lokal noch herumliegt.
 
 Das ist kein Fehler im Bundle, aber es verdoppelt jede Übertragung in beide
-Richtungen. `mobile/android/` ist gitignoriert und wird von
+Richtungen. `android/` ist gitignoriert und wird von
 `npx expo prebuild -p android` jederzeit neu erzeugt; der Stand von Juni ist
 ohnehin veraltet, weil `app.json` sich seitdem geändert hat. Löschen:
 
 ```bash
-rm -rf C:/scripts/aperio/mobile/android
+rm -rf android
 ```
 
 ---
@@ -306,7 +306,7 @@ rm -rf C:/scripts/aperio/mobile/android
 
 ### 5.1 Automatisch mit `eas submit`
 
-**Voraussetzung, die noch fehlt:** `mobile/google-service-account.json`. Ohne
+**Voraussetzung, die noch fehlt:** `google-service-account.json`. Ohne
 diese Datei kann `eas submit` sich nicht bei Google anmelden und bricht ab. Wie
 du sie erzeugst, steht in Abschnitt 8 — das ist der erste Schritt, nicht der
 letzte.
@@ -325,7 +325,7 @@ aus 4.1 ist eindeutig.
 `--profile production` wählt den Submit-Abschnitt aus `eas.json`, also
 Service-Account-Pfad und Spur `internal`. Wichtig: der Pfad
 `./google-service-account.json` wird gegen das **Arbeitsverzeichnis** aufgelöst
-— du musst aus `mobile` heraus starten.
+— du musst aus dem Hauptordner heraus starten.
 
 Erfolgssignal: das Kommando endet mit einer Meldung, dass die Einreichung
 abgeschlossen ist, und nennt die Spur. In der Play Console taucht die Version
@@ -362,7 +362,7 @@ eas submit --platform android --profile production --path <PFAD>/app-release.aab
 `--path` umgeht die Artefakt-Erkennung vollständig, weil du die Datei selbst
 benennst.
 
-**Dauerhaft:** `mobile/android/` löschen (4.4) und neu bauen. Dann gibt es nur
+**Dauerhaft:** `android/` löschen (4.4) und neu bauen. Dann gibt es nur
 noch eine Ausgabedatei, das Artefakt ist ein nacktes `.aab`, und
 `eas submit --id …` funktioniert wie vorgesehen.
 
@@ -404,7 +404,7 @@ Version: hochgeladen, aber nicht ausgeliefert. Niemand bekommt sie, sie wartet
 in der Console darauf, dass ein Mensch den Rollout startet.
 
 Die Auflösung war, `eas submit` nur **hochladen** zu lassen und nicht
-ausrollen. Dafür stand am 29.07.2026 kurzzeitig in `mobile/eas.json` unter
+ausrollen. Dafür stand am 29.07.2026 kurzzeitig in `eas.json` unter
 `submit.production.android`:
 
 ```json
@@ -576,7 +576,7 @@ Nicht nötig: der Kontolösch-Pfad. Der gilt nur für Apps, in denen man ein Kon
 ## 8. Automatisierung
 
 Der GitHub-Workflow existiert bereits:
-`.github/workflows/mobile-android-play.yml` (Commit `4666cf73`), auf `main` und
+`.github/workflows/android-play.yml` (Commit `4666cf73`), auf `main` und
 auf dem Branch. Er baut die Rust-`.so` mit `cargo-ndk`, erzeugt die
 UniFFI-Kotlin-Bindings (seit TODO 89a nicht mehr im Repo), macht einen
 kurzlebigen lokalen Commit, damit EAS Bibliotheken und Bindings mitbekommt, und
@@ -603,7 +603,7 @@ in Googles Doku. Googles aktuelle Seite sagt, die Berechtigung greife direkt
 nach dem Einladen. Kommt trotzdem ein 401/403, kurz warten und erneut
 versuchen — nicht das Dienstkonto neu bauen.
 
-Dann entweder die Datei nach `mobile/google-service-account.json` legen
+Dann entweder die Datei nach `google-service-account.json` legen
 (bereits korrekt gitignoriert) oder als GitHub-Secret
 `GOOGLE_SERVICE_ACCOUNT_JSON` hinterlegen, das der Workflow selbst schreibt.
 
@@ -633,10 +633,10 @@ Der Spurname ist zugleich der API-Bezeichner, exakt und mit Groß-/Kleinschreibu
 Berechtigungen im tatsächlich ausgelieferten Manifest, textbasiert:
 
 ```bash
-cd C:/scripts/aperio/mobile && npx expo prebuild -p android --clean
+npx expo prebuild -p android --clean
 ```
 
-Danach in `mobile/android` `./gradlew :app:processReleaseMainManifest` laufen
+Danach in `android` `./gradlew :app:processReleaseMainManifest` laufen
 lassen und
 `android/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml`
 lesen. Das ist das gemergte Ergebnis inklusive aller Bibliotheken. Beachte: das

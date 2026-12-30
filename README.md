@@ -6,9 +6,19 @@ core. The `cal-ffi` module (`modules/cal-ffi`) exposes the on-device `Host`
 and the desktop share one set of rules. The screens are built here,
 accessibility-first, and checked with VoiceOver and TalkBack on real devices.
 
-> This folder is separate from the Rust/Tauri workspace. The Cargo workspace
-> lists its members explicitly, so `mobile/` is never part of `cargo build`;
-> the Rust side reaches the app through `mobile/rust` (see "Native core").
+The core is here as the submodule `core/`, so clone with it:
+
+```sh
+git clone --recurse-submodules https://github.com/aperio-cal/mobile
+```
+
+`core` points at one commit of the core. A newer one comes in with
+`git submodule update --remote core`; then run the checks and commit the new
+pointer. A rule that both apps need belongs in the core: change it there first.
+Aperio's issues and its documentation are there as well:
+<https://github.com/Timtam/aperio>. The app for Windows, macOS and Linux is
+<https://github.com/aperio-cal/desktop>. The Rust side reaches the app through
+`rust/` (see "Native core").
 
 ## Stack
 
@@ -181,13 +191,13 @@ cargo-ndk, then rebuild the dev client. The Kotlin bindings take care of
 themselves: they are generated, not committed (TODO 89a), into
 `modules/cal-ffi/android/src/main/java/uniffi/` (gitignored), by
 `npm run bindings:android`, by `npm run check:bindings` and therefore by
-`npm run android`, which runs the check first. Each builds `mobile/rust` for
+`npm run android`, which runs the check first. Each builds `rust/` for
 the host and reads the interface out of it, so the bindings come from the same
 source as a `.so` built from the same tree; JNA fails to resolve symbols at
 call time when they do not. The Android workflow generates them next to the
 release `.so` it ships.
 
-iOS needs none of this by hand either. `mobile-ios-testflight.yml` builds the
+iOS needs none of this by hand either. `ios-testflight.yml` builds the
 XCFramework and generates the Swift bindings fresh on every dispatch, and
 neither is committed: `modules/cal-ffi/ios/CalFfi.xcframework/` and
 `modules/cal-ffi/ios/cal_ffi.swift` are gitignored. A committed copy could only
@@ -230,5 +240,5 @@ through the one `hostCall` (`shared/hostCall.ts`), and a new call is an entry in
 a table of `crates/aperio-host`. The rules of the core go through `coreRule` the
 same way.
 
-So a new free function in `mobile/rust` takes three steps: export it,
+So a new free function in `rust/` takes three steps: export it,
 declare it in `CalFfiModule.ts`, and register it in both native modules.

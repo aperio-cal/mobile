@@ -45,7 +45,7 @@ function localizedStrings() {
   return LOCALIZATIONS.flatMap((lang) => STRINGS.map((file) => `${lang}.lproj/${file}`));
 }
 
-/** Copy `mobile/ios-app/**` into the app target's folder.
+/** Copy `ios-app/**` into the app target's folder.
  *
  *  Kept as real files in the repo rather than strings in here: the Swift
  *  deserves to be read, diffed and edited as Swift, and the translations

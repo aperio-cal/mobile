@@ -1,6 +1,6 @@
 import type { Upcoming } from '@aperio/shared';
 
-// The file the widgets on the home screen read: `mobile/targets/widget/Snapshot.swift`
+// The file the widgets on the home screen read: `targets/widget/Snapshot.swift`
 // and `WidgetStore.kt` are its readers.
 
 /** Counts up when the shape changes. A widget refuses a version it does not know

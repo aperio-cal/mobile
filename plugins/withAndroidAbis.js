@@ -4,7 +4,7 @@ const { withGradleProperties } = require('expo/config-plugins');
 //
 // Expo's prebuild writes `reactNativeArchitectures=armeabi-v7a,arm64-v8a,x86,
 // x86_64` into android/gradle.properties, but the Android CI workflow
-// (.github/workflows/mobile-android-play.yml) runs
+// (.github/workflows/android-play.yml) runs
 // `cargo ndk -t arm64-v8a -t x86_64`. Play splits an app bundle per ABI, so the
 // armeabi-v7a and x86 splits would ship every React Native library EXCEPT
 // libcal_ffi.so — and a 32-bit device would install one of them and die with

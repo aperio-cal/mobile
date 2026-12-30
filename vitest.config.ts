@@ -9,8 +9,8 @@ export default defineConfig({
   esbuild: { jsx: 'automatic', tsconfigRaw: '{}' },
   resolve: {
     alias: {
-      '@aperio/locales': at('../locales'),
-      '@aperio/shared': at('../shared'),
+      '@aperio/locales': at('./core/locales'),
+      '@aperio/shared': at('./core/shared'),
       // Nothing native runs here: what a module takes of it is a stand-in, which a test
       // replaces where it has to hear the calls.
       'react-native': at('./src/testing/stubs/reactNative.ts'),

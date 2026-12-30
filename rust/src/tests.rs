@@ -50,7 +50,8 @@ fn every_crate_of_aperio_is_built_for_speed() {
         .skip(1)
         .filter(|package| !package.contains("source = \"registry"))
         .filter_map(|package| package.split('"').nth(1))
-        .filter(|name| *name != "cal-ffi")
+        // The binding itself, and what only its tests use.
+        .filter(|name| !["cal-ffi", "adapter-checks", "marker-text"].contains(name))
         .collect();
     assert!(ours.contains(&"cal-core"), "{ours:?}");
     assert!(ours.contains(&"adapter-caldav"), "{ours:?}");

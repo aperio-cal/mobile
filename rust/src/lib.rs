@@ -13,6 +13,7 @@ use cal_core::CollationLanguage;
 
 uniffi::setup_scaffolding!();
 
+mod adapters;
 mod device_store;
 mod host;
 mod keychain;

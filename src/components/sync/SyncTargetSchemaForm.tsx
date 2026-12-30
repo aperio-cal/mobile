@@ -12,14 +12,15 @@ import {
 } from 'react-native';
 import {
   askedBetween,
+  hostCall,
   readErrorMessage,
-  type AdapterKindInfo,
+  say,
+  type NewSyncPlaces,
   type SyncPlaceChosen,
 } from '@aperio/shared';
 
 import { landSoonOn } from '../../a11y/landOn';
 import { sayAfterFocusMoveEverywhere } from '../../a11y/said';
-import { listAdapterKinds } from '../../api/accounts';
 import { beginQuestions } from '../../state/askQuestion';
 import { useAccountForm } from '../../state/useAccountForm';
 import { useSyncActions } from '../../state/useSyncActions';
@@ -45,7 +46,7 @@ export function SyncTargetSchemaForm({
   const styles = useThemedStyles(makeStyles);
   const actions = useSyncActions();
 
-  const [kinds, setKinds] = useState<AdapterKindInfo[]>([]);
+  const [places, setPlaces] = useState<NewSyncPlaces | null>(null);
   const [kind, setKind] = useState('');
   const [deviceName, setDeviceName] = useState('');
   const [passphrase, setPassphrase] = useState('');
@@ -80,15 +81,12 @@ export function SyncTargetSchemaForm({
 
   useEffect(() => {
     let isGone = false;
-    listAdapterKinds(language).then(
-      (all) => {
+    hostCall('new_sync_places', { lang: language }).then(
+      (found) => {
         if (isGone) return;
-        // Also the folder of this device, whose account is always there.
-        const usable = all.filter((it) => it.can_sync && (it.offered || it.implicit));
-        setKinds(usable);
-        setKind((now) =>
-          usable.some((it) => it.kind === now) ? now : (usable[0]?.kind ?? ''),
-        );
+        setPlaces(found);
+        const has = (kind: string) => found.kinds.some((it) => it.adapter_kind === kind);
+        setKind((now) => (has(now) ? now : (found.kinds[0]?.adapter_kind ?? '')));
       },
       (err: unknown) => {
         if (!isGone) showError(readErrorMessage(err, t));
@@ -99,8 +97,8 @@ export function SyncTargetSchemaForm({
     };
   }, [showError, language, t]);
   const kindOptions = useMemo(
-    () => kinds.map((it) => ({ value: it.kind as string, label: it.name })),
-    [kinds],
+    () => (places?.kinds ?? []).map((it) => ({ value: it.adapter_kind, label: it.name })),
+    [places],
   );
 
   const { form, values, change } = useAccountForm({ kind }, showRefused);
@@ -141,6 +139,7 @@ export function SyncTargetSchemaForm({
         options={kindOptions}
         onChange={setKind}
       />
+      {places?.others && <Text style={styles.hint}>{say(places.others, t, language)}</Text>}
 
       {form && <AccountSchemaForm form={form} values={values} onChange={change} />}
 

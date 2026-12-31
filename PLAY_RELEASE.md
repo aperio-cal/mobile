@@ -524,8 +524,8 @@ Für **geschlossen, offen, Produktion** gilt das alles:
 - **Datenschutzerklärung (URL).** Pflicht für jede App, unabhängig von
   Datenerhebung. Existiert bereits:
   `https://aperiocal.app/privacy/` (Quelle:
-  `web/src/content/docs/privacy.md`, enthält schon einen Abschnitt zu den
-  Mobil-Berechtigungen).
+  `src/content/docs/privacy.md` in `aperio-cal/website`, enthält schon einen
+  Abschnitt zu den Mobil-Berechtigungen).
 - **Datensicherheit.** Der entscheidende Begriff: "Erhebung" heißt
   *Übertragung vom Gerät herunter* — egal an wen. Aperios Provider-Sync fällt
   also darunter. Für "Weitergabe" greift Googles Ausnahme für

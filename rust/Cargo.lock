@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "adapter-caldav"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/caldav?tag=v0.3.0#58a8d4109b333db2363e412fcd294afd4ea832ad"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/caldav?tag=v0.3.1#774d1272d148d383c2d6a6f24a288fb73fdb50cf"
 dependencies = [
  "async-trait",
  "base64",
@@ -25,8 +25,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-caldav-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/caldav?tag=v0.3.0#58a8d4109b333db2363e412fcd294afd4ea832ad"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/caldav?tag=v0.3.1#774d1272d148d383c2d6a6f24a288fb73fdb50cf"
 dependencies = [
  "adapter-caldav",
  "chrono",
@@ -60,8 +60,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-dropbox"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/dropbox?tag=v0.3.0#de04c31393195265c7cdb84412aa290b1e4ab682"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/dropbox?tag=v0.3.1#07256799787715f9a00f9831a956b98cec8aff89"
 dependencies = [
  "async-trait",
  "chrono",
@@ -79,8 +79,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-dropbox-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/dropbox?tag=v0.3.0#de04c31393195265c7cdb84412aa290b1e4ab682"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/dropbox?tag=v0.3.1#07256799787715f9a00f9831a956b98cec8aff89"
 dependencies = [
  "adapter-dropbox",
  "base64",
@@ -92,8 +92,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-ews"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/ews?tag=v0.3.0#d37fb456e09dda8c83b394f055028fc8eb0dfa7b"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/ews?tag=v0.3.1#0f9a67c2b6c431b9e7b1c4b1948dd556196096fe"
 dependencies = [
  "async-trait",
  "base64",
@@ -119,8 +119,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-ews-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/ews?tag=v0.3.0#d37fb456e09dda8c83b394f055028fc8eb0dfa7b"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/ews?tag=v0.3.1#0f9a67c2b6c431b9e7b1c4b1948dd556196096fe"
 dependencies = [
  "adapter-ews",
  "chrono",
@@ -131,8 +131,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-ftp"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/ftp?tag=v0.3.0#23085aef8e0693706e8a6c02dd6e1c1576116744"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/ftp?tag=v0.3.1#41f5f94a3e5dcf5fd54e6811c3b62f4c2f9e1d12"
 dependencies = [
  "async-trait",
  "rustls",
@@ -145,8 +145,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-ftp-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/ftp?tag=v0.3.0#23085aef8e0693706e8a6c02dd6e1c1576116744"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/ftp?tag=v0.3.1#41f5f94a3e5dcf5fd54e6811c3b62f4c2f9e1d12"
 dependencies = [
  "adapter-ftp",
  "base64",
@@ -157,8 +157,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-google"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/google?tag=v0.3.0#43f40a6e327b4d792987379b33749586f6eff52e"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/google?tag=v0.3.1#48918706717a33835da8b0f1c49a7918ff1ebbcf"
 dependencies = [
  "async-trait",
  "base64",
@@ -180,8 +180,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-google-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/google?tag=v0.3.0#43f40a6e327b4d792987379b33749586f6eff52e"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/google?tag=v0.3.1#48918706717a33835da8b0f1c49a7918ff1ebbcf"
 dependencies = [
  "adapter-google",
  "base64",
@@ -193,8 +193,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-ical"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/ical?tag=v0.3.0#d12f28bc7d0292d94ce43875a5912ac35d8107fd"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/ical?tag=v0.3.1#ec366e1a4eea126e9efd3b73c35866b4a3353afc"
 dependencies = [
  "async-trait",
  "base64",
@@ -212,8 +212,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-ical-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/ical?tag=v0.3.0#d12f28bc7d0292d94ce43875a5912ac35d8107fd"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/ical?tag=v0.3.1#ec366e1a4eea126e9efd3b73c35866b4a3353afc"
 dependencies = [
  "adapter-ical",
  "plugin-sdk",
@@ -239,8 +239,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-microsoft-graph"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/microsoft-graph?tag=v0.3.0#423054f4350a86432c453a810cce6130debc2d7a"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/microsoft-graph?tag=v0.3.1#ab1a2dc74e194191c5aa687cb44f15132d4b7182"
 dependencies = [
  "async-trait",
  "cal-core",
@@ -261,8 +261,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-microsoft-graph-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/microsoft-graph?tag=v0.3.0#423054f4350a86432c453a810cce6130debc2d7a"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/microsoft-graph?tag=v0.3.1#ab1a2dc74e194191c5aa687cb44f15132d4b7182"
 dependencies = [
  "adapter-microsoft-graph",
  "plugin-sdk",
@@ -272,8 +272,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-sftp"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/sftp?tag=v0.3.0#4f3388e336ffe905904371e08fa63e2c43feecea"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/sftp?tag=v0.3.1#74412cf58f01815b64b2fe8a1d66137554545859"
 dependencies = [
  "async-trait",
  "futures",
@@ -286,8 +286,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-sftp-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/sftp?tag=v0.3.0#4f3388e336ffe905904371e08fa63e2c43feecea"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/sftp?tag=v0.3.1#74412cf58f01815b64b2fe8a1d66137554545859"
 dependencies = [
  "adapter-sftp",
  "base64",
@@ -298,8 +298,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-todoist"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/todoist?tag=v0.3.0#05b157b346ff61ba17da9a7269ea0c8f6cf01a83"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/todoist?tag=v0.3.1#edc14b940706a149740bef01ce3a48a01d813728"
 dependencies = [
  "async-trait",
  "cal-core",
@@ -316,8 +316,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-todoist-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/todoist?tag=v0.3.0#05b157b346ff61ba17da9a7269ea0c8f6cf01a83"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/todoist?tag=v0.3.1#edc14b940706a149740bef01ce3a48a01d813728"
 dependencies = [
  "adapter-todoist",
  "plugin-sdk",
@@ -327,8 +327,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-vikunja"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/vikunja?tag=v0.3.0#4fd8b6bfae7492d2eb803f44d484019a3bf31646"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/vikunja?tag=v0.3.1#d4a9f115f93a98831df3fd45e7dc4bb9429fb280"
 dependencies = [
  "async-trait",
  "cal-core",
@@ -344,8 +344,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-vikunja-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/vikunja?tag=v0.3.0#4fd8b6bfae7492d2eb803f44d484019a3bf31646"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/vikunja?tag=v0.3.1#d4a9f115f93a98831df3fd45e7dc4bb9429fb280"
 dependencies = [
  "adapter-vikunja",
  "plugin-sdk",
@@ -355,8 +355,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-webdav"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/webdav?tag=v0.3.0#2d9a0019c26eee996668d8d2b49907d7fa885f03"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/webdav?tag=v0.3.1#735d5663527c5ba35d12666e0564837f53081be1"
 dependencies = [
  "async-trait",
  "base64",
@@ -370,8 +370,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-webdav-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/webdav?tag=v0.3.0#2d9a0019c26eee996668d8d2b49907d7fa885f03"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/webdav?tag=v0.3.1#735d5663527c5ba35d12666e0564837f53081be1"
 dependencies = [
  "adapter-webdav",
  "base64",
@@ -382,8 +382,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-webex"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/webex?tag=v0.3.0#cd6b91f05e2f264fbb731ff6480eb58ac6a402bf"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/webex?tag=v0.3.1#059f1586d6b05b9736791a1fe13d51a44b5f7d23"
 dependencies = [
  "async-trait",
  "cal-core",
@@ -400,8 +400,8 @@ dependencies = [
 
 [[package]]
 name = "adapter-webex-plugin"
-version = "0.3.0"
-source = "git+https://github.com/aperio-cal/webex?tag=v0.3.0#cd6b91f05e2f264fbb731ff6480eb58ac6a402bf"
+version = "0.3.1"
+source = "git+https://github.com/aperio-cal/webex?tag=v0.3.1#059f1586d6b05b9736791a1fe13d51a44b5f7d23"
 dependencies = [
  "adapter-webex",
  "chrono",

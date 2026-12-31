@@ -24,7 +24,7 @@ For a newer one, change its tag, run `cargo update -p adapter-<name>-plugin` in
 whichever one it uses for itself.
 
 Aperio's issues and its documentation are in the core's repository,
-<https://github.com/Timtam/aperio>. The app for Windows, macOS and Linux is
+<https://github.com/aperio-cal/aperio>. The app for Windows, macOS and Linux is
 <https://github.com/aperio-cal/desktop>. The Rust side reaches the app through
 `rust/` (see "Native core").
 

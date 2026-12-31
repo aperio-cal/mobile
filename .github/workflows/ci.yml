@@ -65,7 +65,8 @@ jobs:
   # Swift bridges agree about every function and its arity. Nothing else reads the Swift
   # bridge, which no machine here compiles. The check generates the Kotlin bindings first:
   # they are not in the repository. One system is enough: the binding has no code for a
-  # system of its own, and what it links is built on all three by the core's checks.
+  # system of its own, and what it links is built on others by the checks of the core and of
+  # each adapter.
   rust:
     name: Rust
     needs: changes

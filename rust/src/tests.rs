@@ -39,21 +39,28 @@ fn the_binding_writes_no_marker_text_by_hand() {
     marker_text::none_in(&[sources], 5);
 }
 
-/// `Cargo.toml` builds libraries for size and names the core's crates as built for speed; one
-/// it does not name would be slow without a word.
+/// `Cargo.toml` builds libraries for size and names those of Aperio, the adapters too, as built
+/// for speed; one it does not name would be slow without a word.
 #[test]
-fn every_crate_of_the_core_is_built_for_speed() {
+fn every_crate_of_aperio_is_built_for_speed() {
     let lock = include_str!("../Cargo.lock");
     let manifest = include_str!("../Cargo.toml").replace("\r\n", "\n");
-    let of_the_core: Vec<&str> = lock
+    let ours: Vec<&str> = lock
         .split("[[package]]")
         .skip(1)
-        .filter(|package| !package.contains("source = "))
+        .filter(|package| !package.contains("source = \"registry"))
         .filter_map(|package| package.split('"').nth(1))
-        .filter(|name| *name != "cal-ffi")
+        // The binding itself, and what only its tests use.
+        .filter(|name| !["cal-ffi", "adapter-checks", "marker-text"].contains(name))
         .collect();
-    assert!(of_the_core.contains(&"cal-core"), "{of_the_core:?}");
-    for name in of_the_core {
+    // An adapter that uses one more crate of the core would bring it along a second time.
+    let twice = lock.split("[[package]]").find(|package| {
+        package.contains("source = \"git+") && !package.contains("name = \"adapter-")
+    });
+    assert_eq!(twice, None, "a crate of the core is named under `[patch]`");
+    assert!(ours.contains(&"cal-core"), "{ours:?}");
+    assert!(ours.contains(&"adapter-caldav"), "{ours:?}");
+    for name in ours {
         let entry = format!("[profile.release.package.{name}]\nopt-level = 3\n");
         assert!(manifest.contains(&entry), "{name} is built for size");
     }

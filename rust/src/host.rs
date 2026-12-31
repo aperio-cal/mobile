@@ -16,7 +16,7 @@ use plugin_core::PluginManager;
 use crate::device_store::{BridgeDeviceProvider, DeviceEventStoreBridge};
 use crate::keychain::{BridgeSecretStore, KeychainBridge};
 use crate::observers::{HostObserverBridge, Later};
-use crate::{logging, BridgeError};
+use crate::{adapters, logging, BridgeError};
 
 /// The threads the runtime works on. A pass over the accounts reads several
 /// containers at once, so that the next view opens from the cache.
@@ -89,7 +89,7 @@ impl Host {
             .build()
             .map_err(BridgeError::open)?;
         let plugins = Arc::new(PluginManager::new(cal_core::VERSION));
-        host_plugins::register_all_static(&plugins).map_err(BridgeError::open)?;
+        adapters::take_in(&plugins).map_err(BridgeError::open)?;
 
         let observer = Arc::new(Later::default());
         let host = {

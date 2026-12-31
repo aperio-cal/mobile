@@ -15,7 +15,15 @@ git clone --recurse-submodules https://github.com/aperio-cal/mobile
 `core` points at one commit of the core. A newer one comes in with
 `git submodule update --remote core`; then run the checks and commit the new
 pointer. A rule that both apps need belongs in the core: change it there first.
-Aperio's issues and its documentation are there as well:
+
+What Aperio connects to (CalDAV, Exchange, Google and so on) are its adapters,
+each with a repository of its own under <https://github.com/aperio-cal>.
+`rust/Cargo.toml` names each with a tag, and `rust/src/adapters.rs` takes it in.
+For a newer one, change its tag, run `cargo update -p adapter-<name>-plugin` in
+`rust/` and then the checks. It is built with the core that lies in `core`,
+whichever one it uses for itself.
+
+Aperio's issues and its documentation are in the core's repository,
 <https://github.com/Timtam/aperio>. The app for Windows, macOS and Linux is
 <https://github.com/aperio-cal/desktop>. The Rust side reaches the app through
 `rust/` (see "Native core").

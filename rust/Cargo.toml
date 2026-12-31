@@ -44,23 +44,20 @@ adapter-device-calendar = { path = "../core/crates/adapter-device-calendar" }
 host-core = { path = "../core/crates/host-core" }
 plugin-core = { path = "../core/crates/plugin-core" }
 sync-engine = { path = "../core/crates/sync-engine" }
-# The adapters, linked into this library: iOS loads none at run time. Listed one
-# by one (default-features off drops the `static` umbrella), so this build embeds
-# only what it ships. The built-in store is no plugin and not among them.
-host-plugins = { path = "../core/crates/host-plugins", default-features = false, features = [
-    "caldav",
-    "ical",
-    "google",
-    "microsoft-graph",
-    "ews",
-    "vikunja",
-    "todoist",
-    "webdav",
-    "ftp",
-    "sftp",
-    "dropbox",
-    "webex",
-] }
+# The adapters, each from a repository of its own. A newer one comes with a newer tag. They
+# are linked into this library, as iOS loads none at run time (`src/adapters.rs`).
+adapter-caldav-plugin = { git = "https://github.com/aperio-cal/caldav", tag = "v0.3.0" }
+adapter-dropbox-plugin = { git = "https://github.com/aperio-cal/dropbox", tag = "v0.3.0" }
+adapter-ews-plugin = { git = "https://github.com/aperio-cal/ews", tag = "v0.3.0" }
+adapter-ftp-plugin = { git = "https://github.com/aperio-cal/ftp", tag = "v0.3.0" }
+adapter-google-plugin = { git = "https://github.com/aperio-cal/google", tag = "v0.3.0" }
+adapter-ical-plugin = { git = "https://github.com/aperio-cal/ical", tag = "v0.3.0" }
+adapter-microsoft-graph-plugin = { git = "https://github.com/aperio-cal/microsoft-graph", tag = "v0.3.0" }
+adapter-sftp-plugin = { git = "https://github.com/aperio-cal/sftp", tag = "v0.3.0" }
+adapter-todoist-plugin = { git = "https://github.com/aperio-cal/todoist", tag = "v0.3.0" }
+adapter-vikunja-plugin = { git = "https://github.com/aperio-cal/vikunja", tag = "v0.3.0" }
+adapter-webdav-plugin = { git = "https://github.com/aperio-cal/webdav", tag = "v0.3.0" }
+adapter-webex-plugin = { git = "https://github.com/aperio-cal/webex", tag = "v0.3.0" }
 # The rules, asked while a view is drawn. `collation` for the order of a list,
 # `zones` for the offsets in the list of time zones.
 cal-core = { path = "../core/crates/cal-core", features = ["collation", "zones"] }
@@ -75,6 +72,8 @@ tracing-appender = "0.2"
 uniffi = "0.31.1"
 
 [dev-dependencies]
+# What its adapters have to be together.
+adapter-checks = { path = "../core/crates/adapter-checks" }
 # The host's database is a real file: its readers have connections of their own.
 tempfile = "3"
 # No error text of the binding is written by hand.
@@ -88,6 +87,20 @@ doc_overindented_list_items = "allow"
 too_many_arguments = "allow"
 type_complexity = "allow"
 
+# An adapter names the core's crates by the core's repository. Here they are those of `core`,
+# so that the app and its adapters are built with one core, and no crate of it is here twice.
+[patch."https://github.com/Timtam/aperio"]
+cal-core = { path = "../core/crates/cal-core" }
+ical-mapping = { path = "../core/crates/ical-mapping" }
+microsoft-patterns = { path = "../core/crates/microsoft-patterns" }
+microsoft-zones = { path = "../core/crates/microsoft-zones" }
+oauth-loopback = { path = "../core/crates/oauth-loopback" }
+plugin-sdk = { path = "../core/crates/plugin-sdk" }
+rrule = { path = "../core/crates/rrule" }
+series-steps = { path = "../core/crates/series-steps" }
+sync-core = { path = "../core/crates/sync-core" }
+vc-core = { path = "../core/crates/vc-core" }
+
 [profile.release]
 codegen-units = 1
 lto = true
@@ -96,9 +109,9 @@ opt-level = 3
 panic = "abort"
 
 # Libraries are built for size, as in the core (its Cargo.toml has the
-# measurements). Cargo counts the core's crates among them here, as only the
-# member of this workspace is not, so each is named: their hot paths, such as
-# the occurrences of a series, stay built for speed.
+# measurements). Cargo counts the core's crates and the adapters among them
+# here, as only the member of this workspace is not, so each is named: their
+# hot paths, such as the occurrences of a series, stay built for speed.
 [profile.release.package."*"]
 opt-level = "z"
 [profile.release.package.adapter-caldav]
@@ -165,11 +178,7 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.host-core]
 opt-level = 3
-[profile.release.package.host-plugins]
-opt-level = 3
 [profile.release.package.ical-mapping]
-opt-level = 3
-[profile.release.package.marker-text]
 opt-level = 3
 [profile.release.package.microsoft-patterns]
 opt-level = 3

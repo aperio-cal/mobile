@@ -19,6 +19,7 @@ mod host;
 mod keychain;
 mod logging;
 mod observers;
+mod self_test;
 
 pub use host::Host;
 

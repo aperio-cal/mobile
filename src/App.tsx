@@ -48,6 +48,7 @@ import { useDayStartChecks } from './state/useDayStartChecks';
 import { usePendingValue, watchPendingChanges } from './state/pendingChanges';
 import { usePendingInBackground } from './state/pendingNotice';
 import { showRequestNotices } from './state/requestNotice';
+import { selfTestWords } from './state/selfTest';
 import { usePendingNews } from './state/usePendingNews';
 import { useChosenLanguage } from './settings/language';
 import { useInFront } from './state/useInFront';
@@ -86,6 +87,7 @@ import QuickAddTaskModal from './screens/QuickAddTaskModal';
 import RemindersScreen from './screens/RemindersScreen';
 import SendInvitationModal from './screens/SendInvitationModal';
 import SearchScreen from './screens/SearchScreen';
+import SelfTestScreen from './screens/SelfTestScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import SyncScreen from './screens/SyncScreen';
 import TaskEditorModal from './screens/TaskEditorModal';
@@ -433,7 +435,7 @@ function ContactsStackNav() {
 }
 
 function SettingsStackNav() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const screenOptions = useStackScreenOptions();
   return (
     <SettingsStack.Navigator initialRouteName="Settings" screenOptions={screenOptions}>
@@ -518,6 +520,11 @@ function SettingsStackNav() {
         name="Logs"
         component={LogsScreen}
         options={{ title: t('dialogs.settings.tabs.logs') }}
+      />
+      <SettingsStack.Screen
+        name="SelfTest"
+        component={SelfTestScreen}
+        options={{ title: selfTestWords(i18n.language).title }}
       />
       <SettingsStack.Screen
         name="Feedback"

@@ -170,6 +170,15 @@ public class CalFfiModule: Module {
       self.ask(name, argumentsJson, promise)
     }.runOnQueue(door)
 
+    // The self-test of the series in the phone's calendars (`SelfTestScreen`).
+    AsyncFunction("selfTestCalendars") { () -> String in
+      try self.host.selfTestCalendars()
+    }.runOnQueue(queues[.lookup]!)
+
+    AsyncFunction("selfTest") { (startIn: String?) -> String in
+      try self.host.selfTest(startIn: startIn)
+    }.runOnQueue(queues[.lookup]!)
+
     // Where the host writes the files of an invitation for the mail composer.
     Function("cacheDirectory") { () -> String in
       FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].path

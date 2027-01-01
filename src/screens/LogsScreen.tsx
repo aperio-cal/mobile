@@ -23,6 +23,7 @@ import {
   type LogLevel,
 } from '../api/logs';
 import { RadioGroup } from '../components/RadioGroup';
+import { selfTestWords } from '../state/selfTest';
 import { useTheme, useThemedStyles, type ThemeColors } from '../theme';
 
 // Diagnostics / logs (§ Diagnostics) — the mobile twin of the desktop LogsPanel.
@@ -75,7 +76,7 @@ function SwitchRow({
 }
 
 export default function LogsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const styles = useThemedStyles(makeStyles);
   const navigation = useNavigation();
 
@@ -240,6 +241,18 @@ export default function LogsScreen() {
           </Text>
         </Pressable>
       </View>
+
+      {/* The self-test, for the test builds (state/selfTest.ts) */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={selfTestWords(i18n.language).title}
+        onPress={() => navigation.navigate('SelfTest')}
+        style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
+      >
+        <Text style={styles.ghostButtonText} importantForAccessibility="no">
+          {selfTestWords(i18n.language).title}
+        </Text>
+      </Pressable>
 
       {/* Recent log viewer */}
       <View style={styles.section}>

@@ -199,6 +199,15 @@ class CalFfiModule : Module() {
       ask(name, argumentsJson, promise)
     }.runOnQueue(door.scope)
 
+    // The self-test of the series in the phone's calendars (`SelfTestScreen`).
+    AsyncFunction("selfTestCalendars") { ->
+      host.selfTestCalendars()
+    }.runOnQueue(lanes.getValue(HostLane.LOOKUP).scope)
+
+    AsyncFunction("selfTest") { startIn: String? ->
+      host.selfTest(startIn)
+    }.runOnQueue(lanes.getValue(HostLane.LOOKUP).scope)
+
     // Where the host writes the files of an invitation for the mail composer.
     Function("cacheDirectory") {
       val context = appContext.reactContext?.applicationContext

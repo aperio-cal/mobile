@@ -1,0 +1,50 @@
+[
+  {
+    "name": "@react-native/js-polyfills",
+    "licence": "MIT",
+    "source": "https://www.npmjs.com/package/@react-native/js-polyfills",
+    "holder": "Meta Platforms, Inc. and affiliates"
+  },
+  {
+    "name": "Boost",
+    "licence": "BSL-1.0",
+    "source": "https://www.boost.org",
+    "holder": "the Boost authors"
+  },
+  {
+    "name": "DoubleConversion",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/google/double-conversion",
+    "holder": "2006-2011, the V8 project authors"
+  },
+  {
+    "name": "fast_float",
+    "licence": "MIT",
+    "source": "https://github.com/fastfloat/fast_float",
+    "holder": "2021 The fast_float authors"
+  },
+  {
+    "name": "{fmt}",
+    "licence": "MIT",
+    "source": "https://github.com/fmtlib/fmt",
+    "holder": "2012 - present, Victor Zverovich and {fmt} contributors"
+  },
+  {
+    "name": "Folly",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/facebook/folly",
+    "holder": "Meta Platforms, Inc. and affiliates"
+  },
+  {
+    "name": "glog",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/google/glog",
+    "holder": "2024, Google Inc."
+  },
+  {
+    "name": "Hermes",
+    "licence": "MIT",
+    "source": "https://github.com/facebook/hermes",
+    "holder": "Meta Platforms, Inc. and affiliates"
+  }
+]

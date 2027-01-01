@@ -14,17 +14,11 @@ import {
   type HostDetails,
 } from '@aperio/shared';
 
-import CalFfi from '../../modules/cal-ffi';
+import { appVersion } from './about';
 
 /** What the phone knows about itself that the core cannot read. */
 export function hostDetails(): HostDetails {
-  let version = '';
-  let build = '';
-  try {
-    ({ version, build } = CalFfi.appVersion());
-  } catch {
-    // A native module from before `appVersion`: the line goes without them.
-  }
+  const { version, build } = appVersion();
   const android = Platform.OS === 'android' ? Platform.constants : null;
   return {
     app_version: version || null,

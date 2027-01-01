@@ -75,6 +75,8 @@ import ListsScreen from './screens/ListsScreen';
 import LogsScreen from './screens/LogsScreen';
 import FeedbackScreen from './screens/FeedbackScreen';
 import FeedbackLogsScreen from './screens/FeedbackLogsScreen';
+import AboutScreen from './screens/AboutScreen';
+import LibraryScreen from './screens/LibraryScreen';
 import MonthScreen from './screens/MonthScreen';
 import EventGroupModal from './screens/EventGroupModal';
 import MoveCopyModal from './screens/MoveCopyModal';
@@ -526,6 +528,16 @@ function SettingsStackNav() {
         name="FeedbackLogs"
         component={FeedbackLogsScreen}
         options={{ title: t('dialogs.settings.feedback.logsLabel') }}
+      />
+      <SettingsStack.Screen
+        name="About"
+        component={AboutScreen}
+        options={{ title: t('dialogs.settings.tabs.about') }}
+      />
+      <SettingsStack.Screen
+        name="Library"
+        component={LibraryScreen}
+        options={({ route }) => ({ title: route.params.library.title })}
       />
       <SettingsStack.Screen
         name="TaskSettings"

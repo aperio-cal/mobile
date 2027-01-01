@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import type { InvitationOffered, OpenedFile, Task } from '@aperio/shared';
+import type { InvitationOffered, LibraryRow, OpenedFile, Task } from '@aperio/shared';
 import type { CalendarEvent } from '../api/calendar';
 import type { EventEditorParams } from '../state/eventEditors';
 
@@ -117,6 +117,9 @@ export type RootStackParamList = {
   // text travels outside navigation state (state/feedbackLogs.ts).
   Feedback: { withLogs?: boolean } | undefined;
   FeedbackLogs: undefined;
+  // Version and licence of the app, and the libraries in it; `at` is the place in that list.
+  About: undefined;
+  Library: { at: number; library: LibraryRow };
   Contacts: undefined;
   ContactLists: undefined;
   ContactEditor: { contactId: string | null; listId: string };

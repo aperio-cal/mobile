@@ -45,6 +45,18 @@ jobs:
         with:
           submodules: recursive
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Node 24 above matches the local toolchain, so the lockfile and this
+      # exact install agree by construction (see the iOS workflow for the
+      # history). After touching package.json: `npm ci
+      # --dry-run` before pushing — the dry run IS this step. Before the Rust
+      # library: that gathers the licences of the npm packages (`rust/build.rs`).
+      - name: Install JS deps
+        run: npm ci
+
       - name: Add Android Rust targets
         run: rustup target add aarch64-linux-android x86_64-linux-android
 
@@ -171,17 +183,6 @@ jobs:
             modules/cal-ffi/android/src/main/jniLibs/arm64-v8a/libcal_ffi.so \
             modules/cal-ffi/android/src/main/jniLibs/x86_64/libcal_ffi.so \
             > /dev/null
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      # Node 24 above matches the local toolchain, so the lockfile and this
-      # exact install agree by construction (see the iOS workflow for the
-      # history). After touching package.json: `npm ci
-      # --dry-run` before pushing — the dry run IS this step.
-      - name: Install JS deps
-        run: npm ci
 
       # Before anything expensive: the committed UniFFI bindings and the two
       # native bridges have to agree with rust about every method and

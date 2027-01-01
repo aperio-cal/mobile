@@ -48,6 +48,15 @@ jobs:
         with:
           submodules: recursive
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # The Rust library gathers the licences of the npm packages (`rust/build.rs`).
+      - name: Install JS deps
+        working-directory: .
+        run: npm ci
+
       - name: Add iOS Rust targets
         run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
 

@@ -1,0 +1,274 @@
+[
+  {
+    "name": "Android Image Cropper",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/CanHub/Android-Image-Cropper",
+    "holder": "Arthur Teplitzki, Edmodo, CanHub"
+  },
+  {
+    "name": "AndroidSVG",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/BigBadaboom/androidsvg",
+    "holder": "Paul LeBeau, Cave Rock Software Ltd."
+  },
+  {
+    "name": "AndroidX",
+    "licence": "Apache-2.0",
+    "source": "https://developer.android.com/jetpack/androidx",
+    "holder": "The Android Open Source Project"
+  },
+  {
+    "name": "Apache Commons Codec",
+    "licence": "Apache-2.0",
+    "source": "https://commons.apache.org/proper/commons-codec/",
+    "holder": "The Apache Software Foundation"
+  },
+  {
+    "name": "Apache Commons IO",
+    "licence": "Apache-2.0",
+    "source": "https://commons.apache.org/proper/commons-io/",
+    "holder": "The Apache Software Foundation"
+  },
+  {
+    "name": "Bolts",
+    "licence": "MIT",
+    "source": "https://github.com/BoltsFramework/Bolts-Android",
+    "holder": "Facebook, Inc. and its affiliates"
+  },
+  {
+    "name": "Brotli",
+    "licence": "MIT",
+    "source": "https://github.com/google/brotli",
+    "holder": "2009, 2010, 2013-2016 by the Brotli Authors"
+  },
+  {
+    "name": "Coil",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/coil-kt/coil",
+    "holder": "Coil Contributors"
+  },
+  {
+    "name": "DiskLruCache",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/JakeWharton/DiskLruCache",
+    "holder": "2012 Jake Wharton, 2011 The Android Open Source Project"
+  },
+  {
+    "name": "Error Prone",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/google/error-prone",
+    "holder": "The Error Prone Authors"
+  },
+  {
+    "name": "Expo Kolibri",
+    "licence": "MIT",
+    "source": "https://github.com/expo/expo",
+    "holder": "2015-present 650 Industries, Inc. (aka Expo)"
+  },
+  {
+    "name": "Expo Modules V2",
+    "licence": "MIT",
+    "source": "https://github.com/expo/expo",
+    "holder": "2015-present 650 Industries, Inc. (aka Expo)"
+  },
+  {
+    "name": "Expo Pika",
+    "licence": "MIT",
+    "source": "https://github.com/expo/pika",
+    "holder": "2015-present 650 Industries, Inc. (aka Expo)"
+  },
+  {
+    "name": "fbjni",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/facebookincubator/fbjni",
+    "holder": "Meta Platforms, Inc. and affiliates"
+  },
+  {
+    "name": "Firebase",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/firebase/firebase-android-sdk",
+    "holder": "Google LLC"
+  },
+  {
+    "name": "Fresco",
+    "licence": "MIT",
+    "source": "https://github.com/facebook/fresco",
+    "holder": "Meta Platforms, Inc. and affiliates"
+  },
+  {
+    "name": "GIFLIB",
+    "licence": "MIT",
+    "source": "https://giflib.sourceforge.net",
+    "holder": "1997 Eric S. Raymond"
+  },
+  {
+    "name": "Glide",
+    "licence": "BSD-2-Clause",
+    "source": "https://github.com/bumptech/glide",
+    "holder": "2014 Google, Inc."
+  },
+  {
+    "name": "Glide GIF decoder",
+    "licence": "MIT",
+    "source": "https://github.com/bumptech/glide",
+    "holder": "2013 Xavier Gouchet"
+  },
+  {
+    "name": "Google Play Install Referrer",
+    "licence": "Android Software Development Kit License",
+    "source": "https://developer.android.com/google/play/installreferrer",
+    "holder": "Google LLC",
+    "text": "Google passes this library on under the Android Software Development Kit License Agreement, which is at https://developer.android.com/studio/terms.html."
+  },
+  {
+    "name": "Google Play services",
+    "licence": "Android Software Development Kit License",
+    "source": "https://developers.google.com/android",
+    "holder": "Google LLC",
+    "text": "Google passes these libraries on under the Android Software Development Kit License Agreement, which is at https://developer.android.com/studio/terms.html."
+  },
+  {
+    "name": "Gson",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/google/gson",
+    "holder": "Google Inc."
+  },
+  {
+    "name": "Guava",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/google/guava",
+    "holder": "The Guava Authors"
+  },
+  {
+    "name": "Infer annotations",
+    "licence": "MIT",
+    "source": "https://github.com/facebook/infer",
+    "holder": "Facebook, Inc. and its affiliates"
+  },
+  {
+    "name": "javax.inject",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/javax-inject/javax-inject",
+    "holder": "The JSR-330 Expert Group"
+  },
+  {
+    "name": "JetBrains annotations",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/JetBrains/java-annotations",
+    "holder": "JetBrains s.r.o."
+  },
+  {
+    "name": "JNA",
+    "licence": "Apache-2.0 OR LGPL-2.1-or-later",
+    "source": "https://github.com/java-native-access/jna",
+    "holder": "the JNA authors"
+  },
+  {
+    "name": "JSpecify",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/jspecify/jspecify",
+    "holder": "The JSpecify Authors"
+  },
+  {
+    "name": "JSR 305 annotations",
+    "licence": "Apache-2.0",
+    "source": "https://code.google.com/archive/p/jsr-305/",
+    "holder": "the JSR-305 expert group"
+  },
+  {
+    "name": "Kotlin",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/JetBrains/kotlin",
+    "holder": "JetBrains s.r.o. and Kotlin Programming Language contributors"
+  },
+  {
+    "name": "kotlinx.coroutines",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/Kotlin/kotlinx.coroutines",
+    "holder": "JetBrains s.r.o. and contributors"
+  },
+  {
+    "name": "kotlinx.serialization",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/Kotlin/kotlinx.serialization",
+    "holder": "JetBrains s.r.o. and contributors"
+  },
+  {
+    "name": "libffi",
+    "licence": "MIT",
+    "source": "https://github.com/libffi/libffi",
+    "holder": "1996-2026 Anthony Green, Red Hat, Inc and others"
+  },
+  {
+    "name": "libjpeg-turbo",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/libjpeg-turbo/libjpeg-turbo",
+    "holder": "2009-2024 D. R. Commander, 2015 Viktor Szathmáry. This software is based in part on the work of the Independent JPEG Group"
+  },
+  {
+    "name": "libwebp",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/webmproject/libwebp",
+    "holder": "2010, Google Inc."
+  },
+  {
+    "name": "LLVM libc++",
+    "licence": "Apache-2.0 WITH LLVM-exception",
+    "source": "https://libcxx.llvm.org",
+    "holder": "the LLVM project contributors"
+  },
+  {
+    "name": "Material Components for Android",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/material-components/material-components-android",
+    "holder": "The Android Open Source Project"
+  },
+  {
+    "name": "OkHttp",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/square/okhttp",
+    "holder": "Square, Inc."
+  },
+  {
+    "name": "Okio",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/square/okio",
+    "holder": "Square, Inc."
+  },
+  {
+    "name": "Protocol Buffers",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/protocolbuffers/protobuf",
+    "holder": "2008 Google Inc."
+  },
+  {
+    "name": "ShortcutBadger",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/leolin310148/ShortcutBadger",
+    "holder": "2014 Leo Lin"
+  },
+  {
+    "name": "SoLoader",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/facebook/SoLoader",
+    "holder": "Meta Platforms, Inc. and affiliates"
+  },
+  {
+    "name": "Tink",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/tink-crypto/tink-java",
+    "holder": "Google Inc."
+  },
+  {
+    "name": "Zstandard",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/facebook/zstd",
+    "holder": "Meta Platforms, Inc. and affiliates"
+  },
+  {
+    "name": "zstd-kmp",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/square/zstd-kmp",
+    "holder": "Square, Inc."
+  }
+]

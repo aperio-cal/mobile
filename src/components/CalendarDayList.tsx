@@ -94,6 +94,7 @@ import { JUMP_GIVE_UP_MS, jumpRowKey, jumpStep } from './jumpFocus';
 import { skipNextPeriodAnnounce } from './periodAnnounce';
 import { sayAfterFocusMoveEverywhere } from '../a11y/said';
 import { GroupSuggestionNotice } from './GroupSuggestionNotice';
+import { NotLoaded } from './NotLoaded';
 import { PendingGlyph } from './PendingGlyph';
 import { useCacheReload } from '../state/cacheObserver';
 import { useDayLogSummaries } from '../state/useDayLogSummaries';
@@ -1700,6 +1701,8 @@ export function CalendarDayList({
         </Text>
       )}
 
+      <NotLoaded key={windowKey} unread={view.unread} />
+
       {loading ? (
         // Deferred: a fast (warm-cache) load never shows the text at all —
         // and crucially, "no events" must not show either while the answer
@@ -1718,11 +1721,11 @@ export function CalendarDayList({
               {t('views.loading')}
             </Text>
           ) : null
-        ) : (
+        ) : view.unread === null ? (
           <Text style={styles.muted} accessibilityRole="text">
             {emptyText}
           </Text>
-        )
+        ) : null
       ) : (
         <ScrollView
           ref={scrollRef}

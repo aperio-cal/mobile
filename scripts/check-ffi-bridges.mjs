@@ -47,7 +47,8 @@
  *
  * And the zone keys of a device event, which both bridges write into a row and
  * read from a write, and what each bridge's calendar listing says about zones,
- * against `shared/contracts/deviceEventZones.json` (see `eventZoneKeys`).
+ * against `shared/contracts/deviceEventZones.json` (see `eventZoneKeys`), and those of its
+ * series against `shared/contracts/deviceEventSeries.json` (see `eventSeriesKeys`).
  *
  * Only methods a bridge actually calls are checked, so a Rust method no phone
  * uses is nobody's problem here.
@@ -1075,18 +1076,10 @@ const ZONE_SITES = [
   {
     platform: 'android',
     use: 'read',
-    label: "the Android bridge's getEvents()",
+    label: "the Android bridge's event()",
     file: join(NATIVE_DIR.kotlin, 'AndroidDeviceCalendar.kt'),
-    header: /\bfun\s+getEvents\s*\(/,
-    key: /\bputZone\(\s*obj\s*,\s*"(\w*tzid)"/g,
-  },
-  {
-    platform: 'android',
-    use: 'read',
-    label: "the Android bridge's readEventById()",
-    file: join(NATIVE_DIR.kotlin, 'AndroidDeviceCalendar.kt'),
-    header: /\bfun\s+readEventById\s*\(/,
-    key: /\bputZone\(\s*obj\s*,\s*"(\w*tzid)"/g,
+    header: /\bfun\s+event\s*\(/,
+    key: /\.put\(\s*"(\w*tzid)"/g,
   },
   {
     platform: 'android',
@@ -1210,6 +1203,113 @@ function eventZoneKeys() {
 
 const eventZones = eventZoneKeys();
 
+/**
+ * The series of a device's calendars: what each bridge says of a series and its dates, and what
+ * it reads of a write, held to the keys `shared/contracts/deviceEventSeries.json` names per
+ * platform, both ways. A key spelled otherwise would read a date as an event of its own, or
+ * write a series without its rule.
+ *
+ * `groups` are those of the contract that `parts` (functions, or the fields of a struct) have
+ * between them. `beside` are keys of an event, which are no business of that contract.
+ */
+const SERIES_CONTRACT = join(CORE, 'shared/contracts/deviceEventSeries.json');
+const KOTLIN_CALENDAR = join(NATIVE_DIR.kotlin, 'AndroidDeviceCalendar.kt');
+const SWIFT_CALENDAR = join(NATIVE_DIR.swift, 'IosDeviceEventStore.swift');
+const part = (word, name) => new RegExp(`\\b${word}\\s+${name}\\b`);
+const SERIES_SITES = [
+  {
+    platform: 'android',
+    what: 'what the Android bridge says of a series',
+    file: KOTLIN_CALENDAR,
+    groups: ['date', 'series', 'whole'],
+    parts: ['put', 'seriesOf', 'getSeries'].map((name) => part('fun', name)),
+    key: /\.put\(\s*"(\w+)"/g,
+    beside: [],
+  },
+  {
+    platform: 'android',
+    what: 'what the Android bridge reads of a write',
+    file: KOTLIN_CALENDAR,
+    groups: ['reference', 'write'],
+    parts: ['target', 'createEvent', 'updateEvent', 'updateSeries', 'applyRepeat'].map(
+      (name) => part('fun', name),
+    ),
+    key: /\b(?:isNull|getString|optJSONObject|optJSONArray)\(\s*"(\w+)"/g,
+    beside: ['calendar_id', 'start'],
+  },
+  {
+    platform: 'ios',
+    what: 'what the iOS bridge says of a series',
+    file: SWIFT_CALENDAR,
+    groups: ['date', 'series', 'rule', 'whole'],
+    parts: ['dateDict', 'seriesDict', 'ruleDict', 'getSeries'].map((name) => part('func', name)),
+    key: /"([a-z_]+)"/g,
+    beside: ['id', 'daily'],
+  },
+  {
+    platform: 'ios',
+    what: 'what the iOS bridge reads of a write',
+    file: SWIFT_CALENDAR,
+    groups: ['reference', 'write'],
+    parts: ['EventReference', 'EventWrite', 'EventRepeatWrite'].map((name) => part('struct', name)),
+    key: /\blet\s+`?(\w+)`?\s*:/g,
+    name: snakeCase,
+    beside: [
+      'calendar_id', 'title', 'description', 'location', 'start', 'end', 'all_day', 'tzid',
+    ],
+  },
+  {
+    platform: 'ios',
+    what: 'what the iOS bridge reads of a rule',
+    file: SWIFT_CALENDAR,
+    groups: ['rule'],
+    parts: [part('struct', 'RuleWrite')],
+    key: /\blet\s+`?(\w+)`?\s*:/g,
+    name: snakeCase,
+    beside: [],
+    // The write has the end beside the rule, and EventKit takes no first day of the week.
+    unread: ['until', 'week_start'],
+  },
+];
+
+function eventSeriesKeys() {
+  const out = [];
+  const named = 'shared/contracts/deviceEventSeries.json';
+  const contract = JSON.parse(readFileSync(SERIES_CONTRACT, 'utf8')).keys ?? {};
+  for (const site of SERIES_SITES) {
+    const keys = site.groups.flatMap((group) => [
+      ...(contract[group]?.both ?? []),
+      ...(contract[group]?.[site.platform] ?? []),
+    ]);
+    const expected = new Set(keys.filter((key) => !site.unread?.includes(key)));
+    const code = withoutComments(readFileSync(site.file, 'utf8'), { nested: true });
+    const found = new Set();
+    for (const header of site.parts) {
+      const head = header.exec(code);
+      const open = head ? code.indexOf('{', head.index + head[0].length) : -1;
+      if (open < 0) {
+        out.push(`this check cannot find ${header} for ${site.what}`);
+        continue;
+      }
+      for (const [, key] of braced(code, open).matchAll(site.key)) {
+        found.add(site.name ? site.name(key) : key);
+      }
+    }
+    if (expected.size === 0) out.push(`${named} names nothing for ${site.what}`);
+    for (const key of expected) {
+      if (!found.has(key)) out.push(`${site.what} lacks "${key}", which ${named} names`);
+    }
+    for (const key of found) {
+      if (!expected.has(key) && !site.beside.includes(key)) {
+        out.push(`${site.what} has "${key}", which ${named} does not name`);
+      }
+    }
+  }
+  return out;
+}
+
+const eventSeries = eventSeriesKeys();
+
 // A parse that matched nothing would report no problems and mean nothing.
 const floors = [
   ['exported Rust methods', rust.size, 8],
@@ -1293,12 +1393,20 @@ if (eventZones.length > 0) {
       'together.',
   );
 }
+if (eventSeries.length > 0) {
+  console.error(
+    '\nThe native bridges and the contract of a device\'s series in\n' +
+      `shared/contracts/deviceEventSeries.json disagree in ${eventSeries.length} place(s):\n`,
+  );
+  for (const p of eventSeries) console.error(`  ${p}`);
+}
 
 if (
   problems.length > 0 ||
   surface.length > 0 ||
   accessStatus.length > 0 ||
-  eventZones.length > 0
+  eventZones.length > 0 ||
+  eventSeries.length > 0
 ) {
   process.exit(1);
 }

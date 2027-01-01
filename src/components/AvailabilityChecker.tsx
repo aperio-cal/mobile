@@ -92,10 +92,8 @@ export function AvailabilityChecker({
           </Text>
           {answer.guests.length > 0 && (
             <View accessibilityRole="list" style={styles.list}>
-              {answer.guests.map(({ email, busy }) => {
-                const status = busy
-                  ? t('dialogs.event.availability.busy')
-                  : t('dialogs.event.availability.free');
+              {answer.guests.map(({ email, state }) => {
+                const status = t(`dialogs.event.availability.${state}`);
                 return (
                   <View key={email} style={styles.row}>
                     <Text
@@ -105,10 +103,7 @@ export function AvailabilityChecker({
                     >
                       {email}
                     </Text>
-                    <Text
-                      style={[styles.status, busy ? styles.statusBusy : styles.statusFree]}
-                      aria-hidden
-                    >
+                    <Text style={[styles.status, styles[state]]} aria-hidden>
                       {status}
                     </Text>
                   </View>
@@ -152,8 +147,9 @@ const makeStyles = (c: ThemeColors) =>
     },
     email: { flex: 1, fontSize: 15, color: c.textPrimary },
     status: { fontSize: 14, fontWeight: '700' },
-    statusBusy: { color: c.danger },
-    statusFree: { color: c.accent },
+    busy: { color: c.danger },
+    free: { color: c.accent },
+    unknown: { color: c.textSecondary },
     error: { fontSize: 14, fontWeight: '600', color: c.danger },
     pressed: { opacity: 0.7 },
   });

@@ -344,10 +344,225 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     let predicate = store.predicateForEvents(
       withStart: startDate, end: endDate, calendars: [calendar])
     // EventKit returns concrete (already-expanded) occurrences in the window.
-    let payload = store.events(matching: predicate).map {
-      Self.eventDict($0, calendarId: calendarId)
+    let dates = store.events(matching: predicate)
+    var payload: [[String: Any]] = []
+    for series in Set(dates.filter(Self.isOfSeries).map(Self.seriesId)) {
+      if let first = Self.first(of: series, in: store, calendars: [calendar]) {
+        payload.append(Self.seriesDict(first, calendarId: calendarId))
+      }
     }
+    payload += dates.map { Self.dateDict($0, calendarId: calendarId) }
     return try Self.encode(payload)
+  }
+
+  /// One series with every date it has, by what EventKit says nowhere which
+  /// were deleted: up to four years from now, as far as one question reaches.
+  func getSeries(calendarId: String, series: String) throws -> String {
+    let store = openStore()
+    defer { closeStore() }
+    guard let calendar = resolveCalendar(calendarId, in: store) else {
+      throw DeviceCalError.Backend(
+        detail: "calendar \(calendarId) not found in EventKit")
+    }
+    guard let first = Self.first(of: series, in: store, calendars: [calendar]) else {
+      throw DeviceCalError.Outdated(detail: "the series is gone")
+    }
+    let until = max(Date(), first.startDate).addingTimeInterval(Self.reach)
+    // One that was changed may stand for a slot long before the first that was not.
+    let dates = Self.dates(
+      of: series, from: first.startDate.addingTimeInterval(-Self.reach), to: until, in: store,
+      calendars: [calendar]
+    ).filter { $0.isDetached || $0.startDate >= first.startDate }
+    return try Self.encode([
+      "series": Self.seriesDict(first, calendarId: calendarId),
+      "dates": dates.map { date -> [String: Any] in
+        var dict = Self.dateDict(date, calendarId: calendarId)
+        dict["detached"] = date.isDetached
+        return dict
+      },
+      "listed_until": Self.iso.string(from: until),
+    ])
+  }
+
+  func zone() -> String { TimeZone.current.identifier }
+
+  // ── The series of a calendar ──
+
+  /// As long a span as EventKit answers for at once (four years), short of a
+  /// day for the leap it may hold.
+  private static let reach: TimeInterval = 4 * 365 * 24 * 60 * 60
+
+  /// How far from its slot a date is looked for that was moved on its own.
+  private static let around: TimeInterval = 60 * 24 * 60 * 60
+
+  private static func isOfSeries(_ event: EKEvent) -> Bool {
+    event.hasRecurrenceRules || event.isDetached
+  }
+
+  private static func baseId(_ event: EKEvent) -> String {
+    event.eventIdentifier ?? event.calendarItemIdentifier
+  }
+
+  /// The identifier a series and its dates share. That of a date changed on its
+  /// own says after it which one it was.
+  private static func seriesId(_ event: EKEvent) -> String {
+    let id = baseId(event)
+    return id.range(of: "/RID=").map { String(id[..<$0.lowerBound]) } ?? id
+  }
+
+  /// The time the rule gives a date, wherever it stands by now.
+  private static func slot(_ date: EKEvent) -> Date {
+    guard date.isDetached, let was = date.occurrenceDate else { return date.startDate }
+    return date.isAllDay ? Calendar.current.startOfDay(for: was) : was
+  }
+
+  /// The first date of a series that follows its rule, which is what the series
+  /// is told and changed by. Of a series `event(withIdentifier:)` answers with
+  /// the first occurrence, and Apple does not say what it does where that one
+  /// was changed or deleted (TN3130): only one that is listed counts.
+  private static func first(
+    of series: String, in store: EKEventStore, calendars: [EKCalendar]?
+  ) -> EKEvent? {
+    guard let known = store.event(withIdentifier: series), let start = known.startDate else {
+      return nil
+    }
+    let day: TimeInterval = 24 * 60 * 60
+    for span in [day, reach] {
+      let predicate = store.predicateForEvents(
+        withStart: start.addingTimeInterval(-day), end: start.addingTimeInterval(span),
+        calendars: calendars)
+      let dates = store.events(matching: predicate).filter {
+        seriesId($0) == series && $0.hasRecurrenceRules && !$0.isDetached
+      }
+      if let first = dates.min(by: { $0.startDate < $1.startDate }) { return first }
+    }
+    return nil
+  }
+
+  /// The dates of a series the rule has from `from` to `to`. One may have been
+  /// moved by some weeks.
+  private static func dates(
+    of series: String, from: Date, to: Date, in store: EKEventStore, calendars: [EKCalendar]?
+  ) -> [EKEvent] {
+    var found: [Date: EKEvent] = [:]
+    var start = from.addingTimeInterval(-around)
+    let last = to.addingTimeInterval(around)
+    while start < last {
+      let end = min(start.addingTimeInterval(reach), last)
+      let predicate = store.predicateForEvents(withStart: start, end: end, calendars: calendars)
+      for date in store.events(matching: predicate) where seriesId(date) == series {
+        found[slot(date)] = date
+      }
+      start = end
+    }
+    return found.filter { $0.key >= from && $0.key <= to }.sorted { $0.key < $1.key }
+      .map { $0.value }
+  }
+
+  /// The date a series has at `slot` by its rule, none where it has none there
+  /// any more.
+  private static func date(
+    of series: String, at slot: Date, in store: EKEventStore
+  ) -> EKEvent? {
+    let day: TimeInterval = 24 * 60 * 60
+    for span in [day, reach / 2] {
+      let predicate = store.predicateForEvents(
+        withStart: slot.addingTimeInterval(-span), end: slot.addingTimeInterval(span),
+        calendars: nil)
+      let meant = store.events(matching: predicate).first {
+        seriesId($0) == series && abs(Self.slot($0).timeIntervalSince(slot)) < 1
+      }
+      if let meant = meant { return meant }
+    }
+    return nil
+  }
+
+  /// Runs a write of several steps: what one that failed left undone in the
+  /// store is not to go along with the next.
+  private func atOnce<T>(_ write: (EKEventStore) throws -> T) throws -> T {
+    let store = openStore()
+    let written = Result { try write(store) }
+    closeStore()
+    if case .failure = written {
+      loadLock.lock()
+      if requestsPending == 0 { reload() }
+      loadLock.unlock()
+    }
+    return try written.get()
+  }
+
+  private static func save(_ event: EKEvent, in store: EKEventStore) throws {
+    do {
+      // All of a series from its first date on.
+      let span: EKSpan = event.hasRecurrenceRules && !event.isDetached ? .futureEvents : .thisEvent
+      try store.save(event, span: span, commit: true)
+    } catch {
+      throw DeviceCalError.Backend(detail: "save event: \(error.localizedDescription)")
+    }
+  }
+
+  private static func updateSeries(
+    _ series: String, _ write: EventWrite, in store: EKEventStore
+  ) throws -> [String: Any] {
+    guard let first = Self.first(of: series, in: store, calendars: nil) else {
+      throw DeviceCalError.Outdated(detail: "the series is gone")
+    }
+    for slot in write.dropped ?? [] {
+      guard let slot = parseDate(slot), let date = Self.date(of: series, at: slot, in: store)
+      else {
+        continue
+      }
+      try remove(date, span: .thisEvent, in: store, commit: false)
+    }
+    try apply(write, to: first)
+    do {
+      try store.save(first, span: .futureEvents, commit: true)
+    } catch {
+      throw DeviceCalError.Backend(detail: "save series: \(error.localizedDescription)")
+    }
+    let calendarId = first.calendar.calendarIdentifier
+    guard first.hasRecurrenceRules else {
+      return dateDict(first, calendarId: calendarId)
+    }
+    let now = Self.first(of: seriesId(first), in: store, calendars: [first.calendar])
+    return seriesDict(now ?? first, calendarId: calendarId)
+  }
+
+  /// All of a series, or with `from` what the rule has there and later: the first
+  /// date nobody changed is among that.
+  private static func deleteSeries(
+    _ series: String, from: Date?, in store: EKEventStore
+  ) throws {
+    guard let known = store.event(withIdentifier: series), let start = known.startDate else {
+      return  // Already gone — idempotent.
+    }
+    let calendars = known.calendar.map { [$0] }
+    let until = max(Date(), start).addingTimeInterval(reach)
+    let dates = Self.dates(
+      of: series, from: from ?? start.addingTimeInterval(-reach), to: until, in: store,
+      calendars: calendars)
+    for date in dates where date.isDetached {
+      try remove(date, span: .thisEvent, in: store, commit: false)
+    }
+    let rest = Self.first(of: series, in: store, calendars: calendars)
+    if let rest = rest ?? (from == nil ? known : nil) {
+      try remove(rest, span: .futureEvents, in: store, commit: false)
+    }
+    do {
+      try store.commit()
+    } catch {
+      throw DeviceCalError.Backend(detail: "remove event: \(error.localizedDescription)")
+    }
+  }
+
+  private static func remove(
+    _ event: EKEvent, span: EKSpan, in store: EKEventStore, commit: Bool
+  ) throws {
+    do {
+      try store.remove(event, span: span, commit: commit)
+    } catch {
+      throw DeviceCalError.Backend(detail: "remove event: \(error.localizedDescription)")
+    }
   }
 
   // ── Reminders reads (P2) ──
@@ -404,42 +619,59 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     let event = EKEvent(eventStore: store)
     event.calendar = calendar
     try Self.apply(write, to: event)
-    do {
-      try store.save(event, span: .thisEvent, commit: true)
-    } catch {
-      throw DeviceCalError.Backend(detail: "save event: \(error.localizedDescription)")
-    }
-    return try Self.encode(Self.eventDict(event, calendarId: calendar.calendarIdentifier))
+    try Self.save(event, in: store)
+    return try Self.encode(Self.written(event))
   }
 
   func updateEvent(eventJson: String) throws -> String {
-    let store = openStore()
-    defer { closeStore() }
     let write = try Self.decode(EventWrite.self, eventJson)
-    guard let id = write.id, let event = try Self.occurrence(id, in: store) else {
-      throw DeviceCalError.Outdated(detail: "the event is gone")
-    }
-    try Self.apply(write, to: event)
-    do {
-      try store.save(event, span: .thisEvent, commit: true)
-    } catch {
-      throw DeviceCalError.Backend(detail: "save event: \(error.localizedDescription)")
-    }
     return try Self.encode(
-      Self.eventDict(event, calendarId: event.calendar.calendarIdentifier))
+      atOnce { store -> [String: Any] in
+        if let series = write.series, write.slot == nil {
+          return try Self.updateSeries(series, write, in: store)
+        }
+        guard let event = try Self.event(write.id, write.series, write.slot, in: store) else {
+          throw DeviceCalError.Outdated(detail: "the event is gone")
+        }
+        let isDate = Self.isOfSeries(event)
+        if isDate && write.repeat != nil {
+          throw DeviceCalError.OccurrenceNotWritable(detail: "date-repeats")
+        }
+        try Self.apply(write, to: event)
+        guard isDate else {
+          try Self.save(event, in: store)
+          return Self.written(event)
+        }
+        do {
+          try store.save(event, span: .thisEvent, commit: true)
+        } catch {
+          throw DeviceCalError.Backend(detail: "save event: \(error.localizedDescription)")
+        }
+        var dict = Self.eventDict(event, calendarId: event.calendar.calendarIdentifier)
+        // It is the date it was, whatever EventKit calls it from now on.
+        if let series = write.series, let slot = write.slot {
+          dict["series"] = series
+          dict["slot"] = slot
+        }
+        return dict
+      })
   }
 
-  func deleteEvent(eventId: String) throws {
-    let store = openStore()
-    defer { closeStore() }
-    guard let event = try Self.occurrence(eventId, in: store) else {
-      // Already gone — delete is idempotent.
-      return
-    }
-    do {
-      try store.remove(event, span: .thisEvent, commit: true)
-    } catch {
-      throw DeviceCalError.Backend(detail: "remove event: \(error.localizedDescription)")
+  func deleteEvent(reference: String) throws {
+    let what = try Self.decode(EventReference.self, reference)
+    try atOnce { store in
+      if let series = what.series, what.slot == nil || what.following == true {
+        let from = what.slot.flatMap(Self.parseDate)
+        if what.slot != nil && from == nil {
+          throw DeviceCalError.Backend(detail: "a date at no time")
+        }
+        return try Self.deleteSeries(series, from: from, in: store)
+      }
+      guard let event = try Self.event(what.id, what.series, what.slot, in: store) else {
+        // Already gone — delete is idempotent.
+        return
+      }
+      try Self.remove(event, span: .thisEvent, in: store, commit: true)
     }
   }
 
@@ -497,19 +729,57 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
 
   // ── Write payloads (the small cal_core→native shape; snake_case) ──
 
+  /// What a write or a deletion is of (`shared/contracts/deviceEventSeries.json`):
+  /// an event, a date of a series, or a series.
+  private struct EventReference: Decodable {
+    let id: String?
+    let series: String?
+    let slot: String?
+    let following: Bool?
+  }
+
   private struct EventWrite: Decodable {
     let id: String?
+    let series: String?
+    let slot: String?
     let calendarId: String
     let title: String
     let description: String?
     let location: String?
-    let start: String
-    let end: String
-    let allDay: Bool
+    /// All three absent where a series keeps its times.
+    let start: String?
+    let end: String?
+    let allDay: Bool?
     /// The start's zone, null where Aperio knows none (3e). `end_tzid` is not
     /// read: EventKit keeps one zone per event, and the Rust adapter logs an
     /// end it could not store (F3).
     let tzid: String?
+    /// Absent where the rule stays as it is.
+    let `repeat`: EventRepeatWrite?
+    /// The slots of changed dates that go with the write.
+    let dropped: [String]?
+  }
+
+  private struct EventRepeatWrite: Decodable {
+    /// `clear` or `set`.
+    let change: String
+    /// Absent where EventKit cannot hold the rule.
+    let fields: RuleWrite?
+    /// The last day of a series of days, otherwise an instant.
+    let until: String?
+  }
+
+  /// A rule as `cal_core::RuleFields` has it. A list nothing stands in is absent.
+  private struct RuleWrite: Decodable {
+    let frequency: String
+    let interval: Int
+    let months: [Int]?
+    let weeks: [Int]?
+    let yearDays: [Int]?
+    let monthDays: [Int]?
+    let weekdays: [String]?
+    let positions: [Int]?
+    let count: Int?
   }
 
   private struct ReminderWrite: Decodable {
@@ -542,19 +812,23 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
   }
 
   private static func apply(_ write: EventWrite, to event: EKEvent) throws {
-    guard let start = iso.date(from: write.start), let end = iso.date(from: write.end) else {
-      throw DeviceCalError.Backend(detail: "invalid event dates: \(write.start)…\(write.end)")
-    }
     event.title = write.title
     event.notes = write.description
     event.location = write.location
-    event.isAllDay = write.allDay
+    if let repeats = write.repeat {
+      event.recurrenceRules = try rules(repeats, now: event.recurrenceRules ?? [])
+    }
+    guard let from = write.start, let to = write.end, let allDay = write.allDay else { return }
+    guard let start = iso.date(from: from), let end = iso.date(from: to) else {
+      throw DeviceCalError.Backend(detail: "invalid event dates: \(from)…\(to)")
+    }
+    event.isAllDay = allDay
     // The zone before the dates, so they are set on the clock the event keeps
     // (the trap Exchange showed, decision 240). Only a zone this device knows,
     // and only where it changes. Never nil: without a zone from Aperio the
     // event keeps EventKit's, and a new one gets Apple's default (F6); a name
     // Foundation does not know leaves it as it is, too.
-    if !write.allDay, let name = write.tzid, let zone = TimeZone(identifier: name),
+    if !allDay, let name = write.tzid, let zone = TimeZone(identifier: name),
       event.timeZone?.identifier != zone.identifier
     {
       event.timeZone = zone
@@ -562,7 +836,70 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     event.startDate = start
     // Aperio ends an all-day event at the next midnight, EventKit at the last
     // second before it: the midnight might count as one more day.
-    event.endDate = write.allDay && end > start ? end.addingTimeInterval(-1) : end
+    event.endDate = allDay && end > start ? end.addingTimeInterval(-1) : end
+  }
+
+  private static let frequencies: [String: EKRecurrenceFrequency] = [
+    "daily": .daily, "weekly": .weekly, "monthly": .monthly, "yearly": .yearly,
+  ]
+
+  private static func rules(
+    _ write: EventRepeatWrite, now: [EKRecurrenceRule]
+  ) throws -> [EKRecurrenceRule]? {
+    if write.change == "clear" { return nil }
+    if write.change == "end" {
+      // The rule stays as it is, and with it what EventKit takes from nobody: the first day
+      // of its weeks.
+      let end = try write.until.map(lastDate).map { EKRecurrenceEnd(end: $0) }
+      for rule in now { rule.recurrenceEnd = end }
+      return now
+    }
+    guard let fields = write.fields, let frequency = frequencies[fields.frequency] else {
+      throw DeviceCalError.RuleNotStorable(detail: "no-such-rule")
+    }
+    let numbers = { (list: [Int]?) in list.map { $0.map { NSNumber(value: $0) } } }
+    var end: EKRecurrenceEnd?
+    if let count = fields.count {
+      end = EKRecurrenceEnd(occurrenceCount: count)
+    } else if let until = write.until {
+      end = EKRecurrenceEnd(end: try lastDate(until))
+    }
+    return [
+      EKRecurrenceRule(
+        recurrenceWith: frequency,
+        interval: fields.interval,
+        daysOfTheWeek: try fields.weekdays.map { try $0.map(weekday) },
+        daysOfTheMonth: numbers(fields.monthDays),
+        monthsOfTheYear: numbers(fields.months),
+        weeksOfTheYear: numbers(fields.weeks),
+        daysOfTheYear: numbers(fields.yearDays),
+        setPositions: numbers(fields.positions),
+        end: end)
+    ]
+  }
+
+  /// The calendar a day is named by here, whichever one the phone shows.
+  private static var gregorian: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    return calendar
+  }
+
+  /// The last moment a repeat may fall on: an instant, or a day, which counts whole.
+  private static func lastDate(_ until: String) throws -> Date {
+    let day = dueComponents(date: until, time: "23:59:59")
+    guard let last = parseDate(until) ?? day.flatMap({ gregorian.date(from: $0) }) else {
+      throw DeviceCalError.Backend(detail: "invalid end of a repeat \(until)")
+    }
+    return last
+  }
+
+  /// A weekday as an RRULE names it: `MO`, or `2MO` for the second Monday.
+  private static func weekday(_ token: String) throws -> EKRecurrenceDayOfWeek {
+    guard let day = weekdayTokens.first(where: { $0.value == token.suffix(2) })?.key else {
+      throw DeviceCalError.Backend(detail: "unknown weekday \(token)")
+    }
+    return EKRecurrenceDayOfWeek(day, weekNumber: Int(token.dropLast(2)) ?? 0)
   }
 
   private static func apply(_ write: ReminderWrite, to reminder: EKReminder) throws {
@@ -616,9 +953,6 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
           end: recurrenceEnd(write))
       ]
     case "set":
-      let frequencies: [String: EKRecurrenceFrequency] = [
-        "daily": .daily, "weekly": .weekly, "monthly": .monthly, "yearly": .yearly,
-      ]
       guard let frequency = write.frequency.flatMap({ frequencies[$0] }) else {
         throw DeviceCalError.Backend(detail: "unknown repeat \(write.frequency ?? "")")
       }
@@ -680,6 +1014,66 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     // One zone per event, so no end key: the Rust adapter gives the end the
     // start's.
     if let zone = event.timeZone { dict["tzid"] = zone.identifier }
+    return dict
+  }
+
+  /// A date as a listing has it: beside its own keys those that name its series.
+  private static func dateDict(_ date: EKEvent, calendarId: String) -> [String: Any] {
+    var dict = eventDict(date, calendarId: calendarId)
+    if isOfSeries(date) {
+      dict["series"] = seriesId(date)
+      dict["slot"] = iso.string(from: slot(date))
+    }
+    return dict
+  }
+
+  /// A series, by its first date.
+  private static func seriesDict(_ first: EKEvent, calendarId: String) -> [String: Any] {
+    var dict = eventDict(first, calendarId: calendarId)
+    dict["id"] = seriesId(first)
+    let rules = (first.recurrenceRules ?? []).map { ruleDict($0, ofDays: first.isAllDay) }
+    dict["repeats"] = ["rules": rules]
+    return dict
+  }
+
+  /// What was made of a write, as a series or as an event.
+  private static func written(_ event: EKEvent) -> [String: Any] {
+    let calendarId: String = event.calendar.calendarIdentifier
+    return event.hasRecurrenceRules
+      ? seriesDict(event, calendarId: calendarId) : eventDict(event, calendarId: calendarId)
+  }
+
+  private static func ruleDict(_ rule: EKRecurrenceRule, ofDays: Bool) -> [String: Any] {
+    var dict: [String: Any] = ["interval": rule.interval]
+    dict["frequency"] = frequencies.first { $0.value == rule.frequency }?.key ?? "daily"
+    let lists: [(String, [NSNumber]?)] = [
+      ("months", rule.monthsOfTheYear), ("weeks", rule.weeksOfTheYear),
+      ("year_days", rule.daysOfTheYear), ("month_days", rule.daysOfTheMonth),
+      ("positions", rule.setPositions),
+    ]
+    for (key, numbers) in lists {
+      if let numbers = numbers { dict[key] = numbers.map { $0.intValue } }
+    }
+    if let days = rule.daysOfTheWeek {
+      dict["weekdays"] = days.map { day -> String in
+        let week = day.weekNumber == 0 ? "" : String(day.weekNumber)
+        return week + (weekdayTokens[day.dayOfTheWeek] ?? "")
+      }
+    }
+    // Nothing where nobody chose it.
+    if let start = EKWeekday(rawValue: rule.firstDayOfTheWeek) {
+      dict["week_start"] = weekdayTokens[start]
+    }
+    if let end = rule.recurrenceEnd {
+      if end.occurrenceCount > 0 {
+        dict["count"] = end.occurrenceCount
+      } else if let last = end.endDate {
+        let day = dateComponentsStrings(
+          gregorian.dateComponents([.year, .month, .day], from: last)
+        ).date
+        dict["until"] = ofDays ? day : iso.string(from: last)
+      }
+    }
     return dict
   }
 
@@ -791,10 +1185,23 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
 
   /// EventKit reuses `eventIdentifier` across a recurring series' occurrences, so
   /// suffix the occurrence start to give each expanded instance a distinct
-  /// cal_core `Event` id. [`occurrence`] finds it again for writes.
+  /// id. Rust names a date by its series and slot instead wherever it can read the
+  /// rule; [`occurrence`] finds the others again for writes.
   private static func eventId(_ event: EKEvent) -> String {
-    let base = event.eventIdentifier ?? event.calendarItemIdentifier
-    return "\(base)#\(Int(event.startDate.timeIntervalSince1970))"
+    "\(baseId(event))#\(Int(event.startDate.timeIntervalSince1970))"
+  }
+
+  /// What a reference of the Rust adapter names, but for a whole series.
+  private static func event(
+    _ id: String?, _ series: String?, _ slot: String?, in store: EKEventStore
+  ) throws -> EKEvent? {
+    if let id = id { return try occurrence(id, in: store) }
+    guard let series = series, let at = slot.flatMap(parseDate) else {
+      throw DeviceCalError.Backend(detail: "a write of nothing")
+    }
+    if let date = date(of: series, at: at, in: store) { return date }
+    if store.event(withIdentifier: series) == nil { return nil }
+    throw DeviceCalError.Outdated(detail: "no occurrence there any more")
   }
 
   /// The event an id `eventId` gave names, none where it is gone. It is looked

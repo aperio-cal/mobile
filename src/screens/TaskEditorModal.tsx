@@ -46,6 +46,7 @@ import {
   taskFormChanged,
   taskFormFilled,
   taskFormOf,
+  taskFormReminding,
   taskFormRepeating,
   taskFormShown,
   taskFormWith,
@@ -870,7 +871,7 @@ export default function TaskEditorModal({
       <RemindersEditor
         value={form.reminders}
         onChange={(reminders) => update('reminders', reminders)}
-        of={{ of: 'task' }}
+        of={taskFormReminding(form, taskLists)}
       />
 
       {/* Per-task sound override (§14.4 item level) — edit-only (a new task, or

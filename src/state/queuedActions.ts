@@ -41,8 +41,9 @@ const actions = () => taskActions(i18n.t, i18n.language);
 
 /** One queued request, as `WidgetActionStore` hands it over. */
 interface QueuedAction {
-  /** The queue file's name, for clearing exactly this one. A UUID: what a spoken
-   *  request asks for is named by it, and created once however often it is asked. */
+  /** The queue file's name, for clearing exactly this one. A UUID: what it asks for
+   *  is done once however often it is asked, as it is where the app ended before the
+   *  file was gone. */
   id: string;
   version: number;
   /** `toggle` — advance a task one step, whatever the check-off mode says that
@@ -106,7 +107,9 @@ async function readCatalogue(): Promise<Catalogue> {
 async function readPending(): Promise<QueuedAction[]> {
   try {
     const raw = JSON.parse(await CalFfi.pendingWidgetActionsJson()) as QueuedAction[];
-    return Array.isArray(raw) ? raw : [];
+    // The files come in no order: of two taps in one family the first counts first.
+    const tapped = (action: QueuedAction) => Date.parse(action.at);
+    return Array.isArray(raw) ? raw.sort((one, other) => tapped(one) - tapped(other)) : [];
   } catch {
     return [];
   }
@@ -189,6 +192,10 @@ export async function drainQueuedActions(): Promise<boolean> {
     // pay for a full fan-out, nor be dropped because one failed.
     let catalogue: Catalogue | null = null;
 
+    // A row is hidden as long as a tap on it is queued. A second one is on the row as
+    // it was before the first.
+    const ticked = new Set<string>();
+
     let applied = false;
     for (const action of pending) {
       if (action.action === 'toggle' && catalogue == null) {
@@ -214,7 +221,9 @@ export async function drainQueuedActions(): Promise<boolean> {
           if (task == null && list != null && listsUnread.has(list)) continue;
           // Gone, or already terminal: both are a state the tap cannot improve
           // on, so neither is a failure.
-          if (task != null && task.status !== 'completed' && task.status !== 'cancelled') {
+          const isOver = task?.status === 'completed' || task?.status === 'cancelled';
+          if (task != null && !isOver && !ticked.has(task.id)) {
+            ticked.add(task.id);
             // Reads the synced check-off mode fresh and applies the cascade —
             // exactly what a tap on the row in the app would have done.
             // Counted before: one that failed may have changed some of the family.
@@ -222,7 +231,7 @@ export async function drainQueuedActions(): Promise<boolean> {
             appliedUnseen = true;
             // The next tap may be on the same family, which stands otherwise now.
             catalogue = null;
-            await checkOff(task, actions(), 'widget');
+            await checkOff(task, actions(), { by: 'widget', request: action.id });
           }
         } else if (action.version === SUPPORTED_VERSION && action.action === 'createEvent') {
           if (await createSpokenEvent(action)) {

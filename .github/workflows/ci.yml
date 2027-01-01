@@ -132,6 +132,51 @@ jobs:
         if: needs.changes.outputs.rust == 'true'
         run: node scripts/check-ffi-bridges.mjs
 
+      # For the job below. The check has built the library they are read from.
+      - name: Swift bindings
+        if: needs.changes.outputs.rust == 'true'
+        run: >
+          cargo run -q -p cal-ffi --features cli --bin uniffi-bindgen --
+          generate --library target/debug/libcal_ffi.so
+          --language swift --out-dir target/swift
+        working-directory: rust
+
+      - uses: actions/upload-artifact@v4
+        if: needs.changes.outputs.rust == 'true'
+        with:
+          name: swift-bindings
+          path: rust/target/swift
+          if-no-files-found: error
+          retention-days: 1
+
+  # That the Swift bridge compiles against the system's own frameworks and the bindings. No
+  # machine here does, and the iOS build runs only on request. What needs Expo is left out:
+  # that comes with the pods.
+  swift:
+    name: Swift
+    needs: [changes, rust]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.rust == 'true'
+
+      - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.rust == 'true'
+        with:
+          name: swift-bindings
+          path: bindings
+
+      - name: Type check
+        if: needs.changes.outputs.rust == 'true'
+        run: |
+          mkdir headers
+          mv bindings/cal_ffiFFI.h headers/
+          mv bindings/cal_ffiFFI.modulemap headers/module.modulemap
+          files=$(grep -L "import ExpoModulesCore" modules/cal-ffi/ios/*.swift)
+          echo "$files"
+          xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.4 \
+            -module-name CalFfi -I headers bindings/cal_ffi.swift $files
+
   app:
     name: App
     needs: changes

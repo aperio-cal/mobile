@@ -237,6 +237,12 @@ impl DeviceEventStoreBridge for Store {
     fn get_events(&self, id: String, from: String, to: String) -> Result<String, DeviceCalError> {
         self.noted(&["events", &id, &from, &to])
     }
+    fn zone(&self) -> String {
+        "Europe/Berlin".into()
+    }
+    fn get_series(&self, calendar: String, series: String) -> Result<String, DeviceCalError> {
+        self.noted(&["series", &calendar, &series])
+    }
     fn create_event(&self, calendar: String, event: String) -> Result<String, DeviceCalError> {
         self.noted(&["create_event", &calendar, &event])
     }
@@ -280,6 +286,8 @@ fn the_phones_store_is_asked_what_the_adapter_asks() {
     assert!(provider.supports_reminders());
     assert_eq!(provider.access_status(), "status");
     answered(provider.get_events("cal", "from", "to"), "events");
+    assert_eq!(provider.zone(), "Europe/Berlin");
+    answered(provider.get_series("cal", "one"), "series");
     answered(provider.create_event("cal", "new"), "create_event");
     answered(provider.update_event("event"), "update_event");
     provider.delete_event("event-id").unwrap();
@@ -292,6 +300,7 @@ fn the_phones_store_is_asked_what_the_adapter_asks() {
         [
             "access true false",
             "events cal from to",
+            "series cal one",
             "create_event cal new",
             "update_event event",
             "delete_event event-id",

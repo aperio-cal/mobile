@@ -26,6 +26,12 @@ declare class CalFfiModule extends NativeModule<CalFfiModuleEvents> {
   // one caller): a JSON object in, a `HostAnswer` as JSON out. Rejects only where
   // the host did not open.
   hostCall(name: string, argumentsJson: string): Promise<string>;
+  /** The calendars of this phone the self-test may write to, as JSON `[{id, name}]`. It and
+   *  `selfTest` go with `SelfTestScreen`. */
+  selfTestCalendars(): Promise<string>;
+  /** How far the self-test is, as JSON; with the id of a calendar it starts there, unless it
+   *  runs. */
+  selfTest(startIn: string | null): Promise<string>;
   /** Where the host writes the files of an invitation for the mail composer. */
   cacheDirectory(): string;
 

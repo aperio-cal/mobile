@@ -30,6 +30,15 @@ pub enum DeviceCalError {
     Outdated { detail: String },
 }
 
+impl DeviceCalError {
+    /// What the adapter says of a call, on its way to the app.
+    pub(crate) fn told(err: cal_core::Error) -> Self {
+        Self::Backend {
+            detail: err.to_string(),
+        }
+    }
+}
+
 /// What the native side threw and did not name: a failed call like any other. Without this it
 /// would end the app.
 impl From<uniffi::UnexpectedUniFFICallbackError> for DeviceCalError {

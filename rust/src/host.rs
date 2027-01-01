@@ -13,9 +13,10 @@ use std::time::Duration;
 use aperio_host::{CallLane, LogSink, Setup};
 use plugin_core::PluginManager;
 
-use crate::device_store::{BridgeDeviceProvider, DeviceEventStoreBridge};
+use crate::device_store::{BridgeDeviceProvider, DeviceCalError, DeviceEventStoreBridge};
 use crate::keychain::{BridgeSecretStore, KeychainBridge};
 use crate::observers::{HostObserverBridge, Later};
+use crate::self_test::SelfTest;
 use crate::{adapters, logging, BridgeError};
 
 /// The threads the runtime works on. A pass over the accounts reads several
@@ -27,6 +28,7 @@ pub struct Host {
     host: Arc<aperio_host::Host>,
     runtime: tokio::runtime::Runtime,
     observer: Arc<Later>,
+    self_test: SelfTest,
 }
 
 /// The queue of a native module a call belongs on ([`CallLane`]).
@@ -108,6 +110,7 @@ impl Host {
             host,
             runtime,
             observer,
+            self_test: SelfTest::default(),
         }))
     }
 
@@ -125,8 +128,23 @@ impl Host {
 
     /// Hand over the phone's calendars and reminders.
     pub fn set_device_event_store(&self, bridge: Arc<dyn DeviceEventStoreBridge>) {
-        self.host
-            .set_device_provider(Arc::new(BridgeDeviceProvider { bridge }));
+        let phone = Arc::new(BridgeDeviceProvider { bridge });
+        self.self_test.on(Arc::clone(&phone) as _);
+        self.host.set_device_provider(phone);
+    }
+
+    /// The calendars of this phone the self-test of its series may write to, as JSON
+    /// `[{id, name}]`.
+    pub fn self_test_calendars(&self) -> Result<String, DeviceCalError> {
+        let calendars = self.self_test.calendars(self.runtime.handle());
+        calendars.map_err(DeviceCalError::told)
+    }
+
+    /// How far the self-test is, as JSON; with `start_in` it starts in the calendar of that id,
+    /// unless it runs.
+    pub fn self_test(&self, start_in: Option<String>) -> Result<String, DeviceCalError> {
+        let state = self.self_test.state(start_in, self.runtime.handle());
+        state.map_err(DeviceCalError::told)
     }
 
     /// Do what nobody asks for, for as long as the app runs

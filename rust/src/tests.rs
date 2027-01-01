@@ -51,9 +51,7 @@ fn every_crate_of_aperio_is_built_for_speed() {
         .filter(|package| !package.contains("source = \"registry"))
         .filter_map(|package| package.split('"').nth(1))
         // The binding itself, and what only its build or its tests use.
-        .filter(|name| {
-            !["cal-ffi", "licence-list", "adapter-checks", "marker-text"].contains(name)
-        })
+        .filter(|name| !["cal-ffi", "licence-list", "adapter-checks", "marker-text"].contains(name))
         .collect();
     // An adapter that uses one more crate of the core would bring it along a second time.
     let twice = lock.split("[[package]]").find(|package| {

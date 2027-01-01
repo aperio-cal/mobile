@@ -1,0 +1,26 @@
+[
+  {
+    "name": "expo-dev-menu-interface",
+    "licence": "MIT",
+    "source": "https://www.npmjs.com/package/expo-dev-menu-interface",
+    "holder": "2015-present 650 Industries, Inc. (aka Expo)"
+  },
+  {
+    "name": "expo-updates-interface",
+    "licence": "MIT",
+    "source": "https://www.npmjs.com/package/expo-updates-interface",
+    "holder": "2015-present 650 Industries, Inc. (aka Expo)"
+  },
+  {
+    "name": "SocketRocket",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/facebookincubator/SocketRocket",
+    "holder": "2016-present, Facebook, Inc."
+  },
+  {
+    "name": "SwiftUI Introspect",
+    "licence": "MIT",
+    "source": "https://github.com/siteline/swiftui-introspect",
+    "holder": "2019 Timber Software"
+  }
+]

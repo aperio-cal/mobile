@@ -11,7 +11,7 @@ import { useThemedStyles, type ThemeColors } from '../theme';
 // of destinations only: General (language / week start / sounds), Tasks,
 // Calendars, Task lists, Accounts, Contacts, Pending changes (with how many wait),
 // Sync, Reminders, Colour labels,
-// Logs, Feedback. The actual controls live on the pushed sub-screens. Calendars / Task
+// Logs, Feedback, About Aperio. The actual controls live on the pushed sub-screens. Calendars / Task
 // lists cross-navigate to the same catalog screens the Calendar / Tasks tabs use
 // (tap an item → its editor, where per-calendar default reminders + sound and
 // per-list overrides + sound live) — a discoverable path from Settings to the
@@ -149,6 +149,14 @@ export default function SettingsScreen({
           style={({ pressed }) => [styles.link, pressed && styles.pressed]}
         >
           <Text style={styles.linkText}>{t('dialogs.settings.tabs.feedback')}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('dialogs.settings.tabs.about')}
+          onPress={() => navigation.navigate('About')}
+          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+        >
+          <Text style={styles.linkText}>{t('dialogs.settings.tabs.about')}</Text>
         </Pressable>
       </View>
     </ScrollView>

@@ -1,6 +1,7 @@
-import { Linking } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { AccessibilityInfo, Linking } from 'react-native';
 
-import { mayOpen } from '@aperio/shared';
+import { errorMessage, mayOpen } from '@aperio/shared';
 
 /**
  * Opens a link outside of the app, the only place that does. A link can come from a text
@@ -9,4 +10,16 @@ import { mayOpen } from '@aperio/shared';
  */
 export async function openLink(url: string): Promise<void> {
   if (mayOpen(url)) await Linking.openURL(url);
+}
+
+/** Opens a link from a screen, and says so where that fails. */
+export function useOpenPage(): (url: string) => void {
+  const { t } = useTranslation();
+  return (url) => {
+    openLink(url).catch((err: unknown) => {
+      AccessibilityInfo.announceForAccessibility(
+        t('descriptionLinks.openFailed', { message: errorMessage(err) }),
+      );
+    });
+  };
 }

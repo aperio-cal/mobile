@@ -100,6 +100,7 @@ impl Host {
                 plugins,
                 logs: Arc::new(ProcessLog),
                 observer: Arc::clone(&observer) as _,
+                licences: include_str!(concat!(env!("OUT_DIR"), "/licences.json")),
             })
             .map_err(|err| BridgeError::open(err.message))?
         };

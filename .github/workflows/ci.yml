@@ -41,6 +41,8 @@ jobs:
               - 'rust/**'
               - 'modules/cal-ffi/**'
               - 'scripts/**'
+              # The npm packages, whose licences the binding carries.
+              - 'package-lock.json'
               - 'core'
               - '.github/workflows/ci.yml'
             app:
@@ -86,6 +88,18 @@ jobs:
         with:
           workspaces: rust
           cache-on-failure: true
+
+      # The build script gathers the licences of the npm packages (`rust/build.rs`).
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.rust == 'true'
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+
+      - name: npm ci
+        if: needs.changes.outputs.rust == 'true'
+        run: npm ci
 
       # A version nobody chose would be built otherwise, and committed nowhere.
       - name: The lock file is complete

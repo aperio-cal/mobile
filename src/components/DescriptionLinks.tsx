@@ -1,16 +1,10 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  AccessibilityInfo,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { linksIn } from '@aperio/shared';
 
-import { openLink } from '../intl/openLink';
+import { useOpenPage } from '../intl/openLink';
 import { useThemedStyles, type ThemeColors } from '../theme';
 
 /**
@@ -40,22 +34,12 @@ import { useThemedStyles, type ThemeColors } from '../theme';
 export function DescriptionLinks({ text }: { text: string | null | undefined }) {
   const { t } = useTranslation();
   const styles = useThemedStyles(makeStyles);
+  const openPage = useOpenPage();
   const links = useMemo(() => linksIn(text), [text]);
 
   if (links.length === 0) {
     return null;
   }
-
-  const open = async (url: string) => {
-    try {
-      await openLink(url);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      AccessibilityInfo.announceForAccessibility(
-        t('descriptionLinks.openFailed', { message }),
-      );
-    }
-  };
 
   return (
     <View style={styles.group} accessibilityRole="list">
@@ -74,7 +58,7 @@ export function DescriptionLinks({ text }: { text: string | null | undefined }) 
                 })
               : t('descriptionLinks.open', { url: link.url })
           }
-          onPress={() => void open(link.url)}
+          onPress={() => openPage(link.url)}
           style={({ pressed }) => [styles.item, pressed && styles.pressed]}
         >
           <Text style={styles.itemText} numberOfLines={1}>

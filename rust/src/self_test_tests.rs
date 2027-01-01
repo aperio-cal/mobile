@@ -14,7 +14,8 @@ const BERLIN: &str = "Europe/Berlin";
 /// account has taken in is a row `of` it, any other an event of its own beside an `exdate`.
 struct Android {
     rows: Mutex<Vec<Value>>,
-    /// How many looks an account needs to take in what is new, where there is one.
+    /// How many looks at the series made for that an account needs to take in what is new, where
+    /// there is one.
     taken_in_after: Option<usize>,
     looks: Mutex<usize>,
 }
@@ -255,7 +256,7 @@ impl DeviceCalendarProvider for Android {
         let (Some(at), slot) = Self::find(&rows, &reference) else {
             return Ok(());
         };
-        *locked(&self.looks) += 1;
+        *locked(&self.looks) += usize::from(rows[at]["title"] == format!("{TITLE} 00"));
         if let Some(slot) = slot {
             if self.is_synced() {
                 let (of, all_day) = (rows[at]["id"].clone(), rows[at]["all_day"].clone());
@@ -343,11 +344,31 @@ fn every_step_comes_out_as_it_says_where_no_account_takes_it_in() {
 
 #[test]
 fn every_step_comes_out_as_it_says_where_an_account_has_taken_it_in() {
-    let phone = Android::new(Some(0));
-    let state = tried(&phone);
-    assert_eq!((state.differs, state.left), (0, 0), "{}", state.report);
-    assert_eq!(state.done, state.of, "{}", state.report);
-    assert!(is_as_before(&phone));
+    for looks in [0, 3] {
+        let phone = Android::new(Some(looks));
+        let state = tried(&phone);
+        assert_eq!((state.differs, state.left), (0, 0), "{}", state.report);
+        assert_eq!(state.done, state.of, "{}", state.report);
+        assert!(is_as_before(&phone));
+    }
+}
+
+/// Nobody's event goes that only begins alike.
+#[test]
+fn only_its_own_titles_are_deleted() {
+    let titles = [
+        "",
+        " 04",
+        " 04 neu",
+        " 4",
+        " 04 Eis",
+        " wiederholen",
+        " 044",
+        " ä",
+    ];
+    let ours = titles.map(|it| is_ours(&format!("{TITLE}{it}")));
+    assert_eq!(ours, [false, true, true, false, false, false, false, false]);
+    assert!(!is_ours("Termin"));
 }
 
 #[test]
@@ -371,12 +392,13 @@ fn a_step_that_comes_out_otherwise_is_told() {
     let probe = Probe {
         phone: DeviceAdapter::new(Arc::clone(&phone) as _),
         handle: runtime.handle(),
-        calendar: "3",
+        calendar: "3".into(),
         zone: device_zone(Some(BERLIN)),
         first: NaiveDate::from_ymd_opt(2027, 3, 8).unwrap(),
         title: format!("{TITLE} 01"),
         apart: Cell::new(false),
         made: RefCell::default(),
+        again: Cell::new(0),
         state: &Mutex::new(State::default()),
     };
     probe.make(&DAILY).unwrap();
@@ -384,7 +406,19 @@ fn a_step_that_comes_out_otherwise_is_told() {
     let state = locked(probe.state).clone();
     assert_eq!((state.steps, state.differs), (1, 1));
     assert!(
-        state.report.contains("DIFFERENT: 0@09:00 1@09:00"),
+        state
+            .report
+            .contains("DIFFERENT (other dates): 0@09:00 1@09:00"),
+        "{}",
+        state.report
+    );
+    // Dates without their series would be told apart by nothing else.
+    probe.clear().unwrap();
+    probe.look("gone", Ok(()), "");
+    let state = locked(probe.state).clone();
+    assert_eq!((state.steps, state.differs), (2, 2));
+    assert!(
+        state.report.contains("DIFFERENT (0 series)"),
         "{}",
         state.report
     );

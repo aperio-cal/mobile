@@ -33,7 +33,7 @@ export function selfTestReport(state: SelfTestState): string {
 
 const DE = {
   title: 'Gerätekalender prüfen',
-  hint: 'Die Selbstprobe prüft, was dieses Handy aus Serien macht, die sich ändern. Sie legt nacheinander Serien mit dem Titel „Aperio-Selbstprobe“ an, etwa zwei Monate in der Zukunft, ändert und löscht sie und räumt am Ende auf. Deine Termine fasst sie nicht an.',
+  hint: 'Die Selbstprobe prüft, was dieses Handy aus Serien macht, die sich ändern. Sie legt nacheinander Serien mit dem Titel „Aperio-Selbstprobe“ an, etwa zwei Monate in der Zukunft, ändert und löscht sie und räumt am Ende auf. Deine Termine fasst sie nicht an. Bricht sie ab, etwa weil du Aperio schließt, starte sie noch einmal: Zuerst löscht sie, was vom letzten Mal übrig ist.',
   which:
     'Nimm einen Kalender, den du mit niemandem teilst. Gehört er zu einem Konto, sind die Termine auch auf deinen anderen Geräten zu sehen, solange die Probe läuft.',
   calendar: 'Kalender',
@@ -48,17 +48,22 @@ const DE = {
   go: 'Starten',
   running: (done: number, of: number) => `Die Selbstprobe läuft: ${done} von ${of} Abläufen fertig.`,
   started: 'Die Selbstprobe läuft.',
+  notStarted: 'Die Selbstprobe konnte nicht beginnen. Warum, steht im Bericht.',
   done: (good: number, steps: number) =>
     `Die Selbstprobe ist fertig: ${good} von ${steps} Schritten wie erwartet.`,
+  partly: (done: number, of: number) =>
+    `Nur ${done} von ${of} Abläufen wurden probiert: Der Kalender gehört zu keinem Konto, oder das Abgleichen dauerte zu lange. Näheres steht im Bericht.`,
+  later:
+    'Taucht „Aperio-Selbstprobe“ nach dem nächsten Abgleich doch noch einmal im Kalender auf, kannst du es löschen.',
   left: 'Nicht alles ließ sich wieder löschen. Suche im Kalender nach „Aperio-Selbstprobe“ und lösche von Hand, was du findest.',
   share: 'Bericht teilen',
   report: 'Bericht',
   failed: (why: string) => `Das ging nicht: ${why}`,
 };
 
-const EN: typeof DE = {
+const EN: Words = {
   title: 'Check the device calendar',
-  hint: 'The self-test checks what this phone makes of series that change. One after another it creates series titled “Aperio-Selbstprobe”, about two months ahead, changes and deletes them, and cleans up at the end. It does not touch your events.',
+  hint: 'The self-test checks what this phone makes of series that change. One after another it creates series titled “Aperio-Selbstprobe”, about two months ahead, changes and deletes them, and cleans up at the end. It does not touch your events. If it is broken off, for example because you close Aperio, start it again: it first deletes what is left from the last time.',
   which:
     'Choose a calendar you share with nobody. If it belongs to an account, the events also show on your other devices while the test runs.',
   calendar: 'Calendar',
@@ -73,11 +78,25 @@ const EN: typeof DE = {
   go: 'Start',
   running: (done, of) => `The self-test is running: ${done} of ${of} scenarios done.`,
   started: 'The self-test is running.',
+  notStarted: 'The self-test could not start. The report says why.',
   done: (good, steps) => `The self-test is done: ${good} of ${steps} steps as expected.`,
+  partly: (done, of) =>
+    `Only ${done} of ${of} scenarios were tried: the calendar belongs to no account, or syncing took too long. The report says more.`,
+  later:
+    'If “Aperio-Selbstprobe” shows up in the calendar again after the next sync, you can delete it.',
   left: 'Not everything could be deleted again. Look for “Aperio-Selbstprobe” in the calendar and delete what you find by hand.',
   share: 'Share the report',
   report: 'Report',
   failed: (why) => `That did not work: ${why}`,
 };
+
+type Words = typeof DE;
+
+/** What a run that is over says of itself. */
+export function selfTestSaid({ steps, differs, done, of }: SelfTestState, words: Words): string {
+  if (steps === 0) return words.notStarted;
+  const said = words.done(steps - differs, steps);
+  return done < of ? `${said} ${words.partly(done, of)}` : said;
+}
 
 export const selfTestWords = (language: string) => (language.startsWith('de') ? DE : EN);

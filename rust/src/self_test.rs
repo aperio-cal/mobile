@@ -10,6 +10,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::future::Future;
+use std::ops::RangeInclusive;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration as Pause;
 
@@ -230,7 +231,7 @@ const SCENARIOS: [(&str, Made, Steps); 15] = [
     }),
     ("cut at the first date nobody changed", DAILY, |p| {
         p.change(0, a_later_one)?;
-        p.look("ends before 1", p.cut(1), "0@10:00=einzeln");
+        p.look_for("ends before 1", p.cut(1), "0@10:00=einzeln", 0..=1);
         Ok(())
     }),
     ("another rule, 1 deleted", DAILY, |p| {
@@ -242,7 +243,8 @@ const SCENARIOS: [(&str, Made, Steps); 15] = [
         Ok(())
     }),
     ("it repeats no longer", DAILY, |p| {
-        p.look("one event", p.rewrite(|it| it.recurrence = None), "0@09:00");
+        let once = p.rewrite(|it| it.recurrence = None);
+        p.look_for("one event", once, "0@09:00", 0..=0);
         Ok(())
     }),
     (
@@ -298,10 +300,23 @@ const SCENARIOS: [(&str, Made, Steps); 15] = [
     ("all of it deleted, 2 changed, 3 deleted", DAILY, |p| {
         p.change(2, |it| titled(it, "einzeln"))?;
         p.delete(3)?;
-        p.look("deleted", p.delete_all(), p.either("2@09:00=einzeln", ""));
+        let left = p.either("2@09:00=einzeln", "");
+        p.look_for("deleted", p.delete_all(), left, 0..=0);
         Ok(())
     }),
 ];
+
+/// Titled by the self-test: its name, the number of a scenario, and a word of [`titled`].
+fn is_ours(title: &str) -> bool {
+    let rest = title
+        .strip_prefix(TITLE)
+        .and_then(|it| it.strip_prefix(' '));
+    rest.and_then(|it| it.split_at_checked(2))
+        .is_some_and(|(number, word)| {
+            number.bytes().all(|it| it.is_ascii_digit())
+                && ["", " einzeln", " nochmal", " neu"].contains(&word)
+        })
+}
 
 /// Keeps the number of the scenario, which its title is told by.
 fn titled(event: &mut Event, title: &str) {
@@ -322,7 +337,7 @@ fn a_later_one(event: &mut Event) {
 struct Probe<'a> {
     phone: DeviceAdapter,
     handle: &'a Handle,
-    calendar: &'a str,
+    calendar: String,
     zone: Zone,
     /// The first day of every series.
     first: NaiveDate,
@@ -333,6 +348,8 @@ struct Probe<'a> {
     apart: Cell<bool>,
     /// The series it made and did not delete: one without a date is in no list.
     made: RefCell<Vec<(String, String)>>,
+    /// How many deleted dates the last write told to stand again.
+    again: Cell<usize>,
     state: &'a Mutex<State>,
 }
 
@@ -346,7 +363,7 @@ fn run(
 ) {
     // Android has no reminders of its own, and the iPhone knows no series by an account.
     let is_android = !provider.supports_reminders();
-    locked(state).of = SCENARIOS.len() * if is_android { 2 } else { 1 };
+    locked(state).of = SCENARIOS.len() + if is_android { SCENARIOS.len() + 1 } else { 0 };
     let zone_name = provider.zone();
     let zone = device_zone(Some(&zone_name));
     // A Monday far enough ahead for nothing to ring.
@@ -355,18 +372,18 @@ fn run(
     let mut probe = Probe {
         phone: DeviceAdapter::new(Arc::clone(&provider)),
         handle,
-        calendar,
+        calendar: calendar.into(),
         zone,
         first,
         title: TITLE.into(),
         apart: Cell::new(false),
         made: RefCell::default(),
+        again: Cell::new(0),
         state,
     };
     let system = if is_android { "Android" } else { "iOS" };
     probe.say(&format!("{system}, {zone_name}, day 0 is {first}"));
-    // What an earlier run left that was ended halfway.
-    if let Err(err) = probe.clear() {
+    if let Err(err) = probe.sweep(calendar) {
         return probe.say(&format!("not started: {err}"));
     }
     for number in 0..SCENARIOS.len() {
@@ -376,7 +393,12 @@ fn run(
         probe.try_out_synced(provider.as_ref(), between_looks);
     }
     probe.title = TITLE.into();
-    let left = probe.clear().unwrap_or(usize::MAX);
+    let mut left = probe.clear().unwrap_or(usize::MAX);
+    if is_android {
+        // An account that was just taking one in gives it back with its next sync.
+        std::thread::sleep(between_looks * 3);
+        left = probe.clear().unwrap_or(usize::MAX);
+    }
     locked(state).left = left;
     let steps = locked(state).clone();
     probe.say(&format!(
@@ -394,6 +416,26 @@ impl Probe<'_> {
     fn say(&self, line: &str) {
         tracing::info!("self-test: {line}");
         let _ = writeln!(locked(self.state).report, "{line}");
+    }
+
+    /// Deletes what an earlier run left that was ended halfway, in whichever calendar that was.
+    fn sweep(&mut self, chosen: &str) -> Result<()> {
+        let calendars = self.wait(self.phone.list_calendars())?;
+        let (here, others): (Vec<_>, Vec<_>) = calendars
+            .into_iter()
+            .filter(|it| !it.read_only)
+            .partition(|it| it.id == chosen);
+        for other in others {
+            self.calendar = other.id;
+            if let Err(err) = self.clear() {
+                self.say(&format!("another calendar was not looked through: {err}"));
+            }
+        }
+        self.calendar = chosen.into();
+        if here.is_empty() {
+            return Err(Error::NotFound("the calendar is gone".into()));
+        }
+        self.clear().map(|_| ())
     }
 
     fn named(&mut self, number: usize) {
@@ -430,6 +472,11 @@ impl Probe<'_> {
                 return self.say(&format!("not tried: {err}"));
             }
         }
+        // One whose deletion is to be taken in as well before it moves.
+        self.named(SCENARIOS.len());
+        if let Err(err) = self.make(&DAILY) {
+            return self.say(&format!("not tried: {err}"));
+        }
         // The last one made, and asked only to find out.
         self.title = format!("{TITLE} 00");
         let asked = Made {
@@ -448,9 +495,20 @@ impl Probe<'_> {
         };
         let waited = between.as_secs() * (looks as u64 + 1);
         self.say(&format!("taken in after {waited} seconds"));
+        self.named(SCENARIOS.len());
+        let deleted = self.delete(3);
         for number in 0..SCENARIOS.len() {
             self.try_out(number, Some(()));
         }
+        std::thread::sleep(between * 9);
+        self.named(SCENARIOS.len());
+        self.say("16. the series a day later, 3 deleted and that taken in");
+        self.look(
+            "a day later",
+            deleted.and_then(|()| self.rewrite(|it| later(it, Duration::days(1)))),
+            "1@09:00 2@09:00 3@09:00 5@09:00 6@09:00",
+        );
+        locked(self.state).done += 1;
     }
 
     /// Deletes the date of `day`: only of a series the account knows it gets a row of its own.
@@ -458,7 +516,7 @@ impl Probe<'_> {
         self.delete(day)?;
         let series = self.series()?;
         let id = series.id.trim_start_matches("series:");
-        let whole = provider.get_series(self.calendar, id)?;
+        let whole = provider.get_series(&self.calendar, id)?;
         let whole: serde_json::Value =
             serde_json::from_str(&whole).map_err(|err| Error::internal(err.to_string()))?;
         Ok(whole["deleted"].as_array().is_some_and(|it| !it.is_empty()))
@@ -495,7 +553,7 @@ impl Probe<'_> {
             "attendees": [],
         }))
         .map_err(|err| Error::internal(err.to_string()))?;
-        let made = self.wait(self.phone.create_event(self.calendar, event))?;
+        let made = self.wait(self.phone.create_event(&self.calendar, event))?;
         self.made.borrow_mut().push((made.title, made.id));
         Ok(())
     }
@@ -525,10 +583,7 @@ impl Probe<'_> {
         edit(&mut series);
         series.accepts_exception_loss = true;
         let now = self.wait(self.phone.update_event(series))?;
-        if !now.deletions_not_restored.is_empty() {
-            let again = now.deletions_not_restored.len();
-            self.say(&format!("   {again} deleted dates stand again"));
-        }
+        self.again.set(now.deletions_not_restored.len());
         Ok(())
     }
 
@@ -553,32 +608,49 @@ impl Probe<'_> {
     }
 
     fn delete_row(&self, id: &str) -> Result<()> {
-        let row = ItemRef::new(self.calendar, id);
+        let row = ItemRef::new(self.calendar.as_str(), id);
         self.wait(self.phone.delete_event(&row, false))
+    }
+
+    /// Whether the row `id` is deleted now; why not goes into the report.
+    fn is_deleted(&self, id: &str) -> bool {
+        let deleted = self.delete_row(id);
+        if let Err(err) = &deleted {
+            self.say(&format!("   not deleted: {err}"));
+        }
+        deleted.is_ok()
     }
 
     /// Deletes everything titled as this scenario's, or as the self-test's. How many are left.
     fn clear(&self) -> Result<usize> {
-        let is_ours = |it: &mut (String, String)| it.0.starts_with(&self.title);
-        let made: Vec<_> = self.made.borrow_mut().extract_if(.., is_ours).collect();
-        for (_, id) in made {
-            if let Err(err) = self.delete_row(&id) {
-                self.say(&format!("   not deleted: {err}"));
-            }
-        }
+        let made = self.made.take();
+        let (ours, others): (Vec<_>, Vec<_>) = made
+            .into_iter()
+            .partition(|it| it.0.starts_with(&self.title));
+        let stuck: Vec<_> = ours
+            .into_iter()
+            .filter(|(_, id)| !self.is_deleted(id))
+            .collect();
+        let unseen = stuck.len();
+        self.made.replace(others.into_iter().chain(stuck).collect());
         for _ in 0..3 {
             let rows = self.rows()?;
-            let ids: BTreeSet<_> = rows.iter().map(|it| series_master_id(&it.id)).collect();
-            if ids.is_empty() {
-                return Ok(0);
+            if rows.is_empty() {
+                break;
             }
-            for id in ids {
-                if let Err(err) = self.delete_row(id) {
-                    self.say(&format!("   not deleted: {err}"));
-                }
+            let all: BTreeSet<_> = rows
+                .iter()
+                .filter(|it| it.recurrence.is_some())
+                .map(|it| it.id.as_str())
+                .collect();
+            // A series goes as a whole only where it is titled so itself.
+            let own = rows.iter().map(|it| it.id.as_str());
+            let own = own.filter(|id| !all.contains(series_master_id(id)));
+            for id in all.iter().copied().chain(own) {
+                self.is_deleted(id);
             }
         }
-        Ok(self.rows()?.len())
+        Ok(self.rows()?.len().max(unseen))
     }
 
     // ── What is there ──
@@ -586,9 +658,9 @@ impl Probe<'_> {
     /// What the calendar shows of this scenario, series among it.
     fn rows(&self) -> Result<Vec<Event>> {
         let range = DateRange::new(self.at(-45, 0), self.at(80, 0));
-        let rows = self.wait(self.phone.get_events(self.calendar, range))?;
-        let is_ours = |it: &Event| it.title.starts_with(&self.title);
-        Ok(rows.into_iter().filter(is_ours).collect())
+        let rows = self.wait(self.phone.get_events(&self.calendar, range))?;
+        let is_asked = |it: &Event| is_ours(&it.title) && it.title.starts_with(&self.title);
+        Ok(rows.into_iter().filter(is_asked).collect())
     }
 
     fn series(&self) -> Result<Event> {
@@ -684,8 +756,19 @@ impl Probe<'_> {
         state.differs += usize::from(!as_expected);
     }
 
-    /// Holds what is there after `what` against what is `expected` there, of one series at most.
+    /// Holds what is there after `what` against what is `expected` there, one series among it.
     fn look(&self, what: &str, wrote: Result<()>, expected: &str) {
+        self.look_for(what, wrote, expected, 1..=1);
+    }
+
+    fn look_for(
+        &self,
+        what: &str,
+        wrote: Result<()>,
+        expected: &str,
+        of_series: RangeInclusive<usize>,
+    ) {
+        let again = self.again.take();
         let rows = match wrote.and_then(|()| self.rows()) {
             Ok(rows) => rows,
             Err(err) => {
@@ -693,18 +776,28 @@ impl Probe<'_> {
                 return self.say(&format!("   {what}: REFUSED: {err}"));
             }
         };
-        let mut dates: Vec<_> = rows.iter().filter(|it| it.recurrence.is_none()).collect();
+        let (series, mut dates): (Vec<_>, Vec<_>) =
+            rows.iter().partition(|it| it.recurrence.is_some());
         dates.sort_by_key(|it| it.start);
         let found: Vec<_> = dates.into_iter().map(|it| self.told(it)).collect();
         let found = found.join(" ");
-        let is_split = rows.iter().filter(|it| it.recurrence.is_some()).count() > 1;
-        let as_expected = found == expected && !is_split;
-        self.count(as_expected);
-        match as_expected {
+        let mut wrong = Vec::new();
+        if found != expected {
+            wrong.push("other dates".to_owned());
+        }
+        // Dates without their series are events of their own to Aperio.
+        if !of_series.contains(&series.len()) {
+            wrong.push(format!("{} series", series.len()));
+        }
+        if again > 0 {
+            wrong.push(format!("{again} deleted dates told to stand again"));
+        }
+        self.count(wrong.is_empty());
+        match wrong.is_empty() {
             true => self.say(&format!("   {what}: ok: {found}")),
             false => self.say(&format!(
-                "   {what}: DIFFERENT{}: {found}\n      expected: {expected}",
-                if is_split { ", split" } else { "" }
+                "   {what}: DIFFERENT ({}): {found}\n      expected: {expected}",
+                wrong.join(", ")
             )),
         }
         self.say(&format!("      {}", self.held(&rows)));

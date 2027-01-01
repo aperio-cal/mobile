@@ -15,7 +15,6 @@ const h = vi.hoisted(() => ({
   calendars: '[]',
 }));
 vi.mock('react-native', () => ({
-  AccessibilityInfo: { announceForAccessibility: (it: string) => void h.said.push(it) },
   Alert: { alert: (_: string, __: string, buttons: never[]) => void h.asked.push(buttons) },
   Platform: { OS: 'ios', Version: '26.2' },
   Pressable: (props: { accessibilityLabel: string; onPress: () => void }) => (
@@ -31,6 +30,12 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
   Text: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock('../a11y/speechHold', () => ({
+  sayWhole: (it: string) => {
+    h.said.push(it);
+    return Promise.resolve();
+  },
 }));
 vi.mock('../theme', () => ({ useThemedStyles: () => ({}) }));
 vi.mock('../components/SelectFieldButton', () => ({
@@ -86,6 +91,23 @@ it('asks before it writes, tells when it is done and shares the report', async (
   expect(screen.getByText(/von Hand/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Bericht teilen' }));
   expect(h.shared).toEqual(['Aperio 1.0.0 (80), ios 26.2\nit all']);
+});
+
+it('says what was not tried', async () => {
+  h.state = { running: true, done: 0, of: 31, differs: 0, steps: 0, left: 0, report: 'so far' };
+  render(<SelfTestScreen />);
+  await settle();
+  h.state = { ...h.state, running: false, done: 15, steps: 21, report: 'half' };
+  await settle(1000);
+  expect(h.said).toEqual([expect.stringMatching(/21 von 21 .* 15 von 31 /)]);
+});
+
+it('does not call a run done that could not start', async () => {
+  h.state = { ...h.state, of: 15, report: 'not started: the calendar is gone' };
+  render(<SelfTestScreen />);
+  await settle();
+  expect(screen.getByText(/konnte nicht beginnen/)).toBeTruthy();
+  expect(screen.queryByText(/ist fertig/)).toBeNull();
 });
 
 it('says so where it cannot reach a calendar', async () => {

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  AccessibilityInfo,
   Alert,
   Pressable,
   ScrollView,
@@ -13,11 +12,13 @@ import {
 
 import { errorMessage } from '@aperio/shared';
 
+import { sayWhole } from '../a11y/speechHold';
 import { SelectFieldButton } from '../components/SelectFieldButton';
 import {
   selfTest,
   selfTestCalendars,
   selfTestReport,
+  selfTestSaid,
   selfTestWords,
   type SelfTestState,
 } from '../state/selfTest';
@@ -68,7 +69,7 @@ export default function SelfTestScreen() {
       selfTest().then((now) => {
         setState(now);
         if (now.running) return;
-        AccessibilityInfo.announceForAccessibility(words.done(now.steps - now.differs, now.steps));
+        void sayWhole(selfTestSaid(now, words));
       }, () => undefined);
     }, ASK_AGAIN_MS);
     return () => clearInterval(timer);
@@ -78,11 +79,11 @@ export default function SelfTestScreen() {
     setError(null);
     try {
       setState(await selfTest(chosen));
-      AccessibilityInfo.announceForAccessibility(words.started);
+      void sayWhole(words.started);
     } catch (err) {
       const why = words.failed(errorMessage(err));
       setError(why);
-      AccessibilityInfo.announceForAccessibility(why);
+      void sayWhole(why);
     }
   }, [chosen, words]);
 
@@ -96,7 +97,7 @@ export default function SelfTestScreen() {
 
   const share = (told: SelfTestState) =>
     Share.share({ message: selfTestReport(told) }).catch((err: unknown) =>
-      AccessibilityInfo.announceForAccessibility(words.failed(errorMessage(err))),
+      sayWhole(words.failed(errorMessage(err))),
     );
 
   const button = (label: string, onPress: () => void) => (
@@ -133,8 +134,12 @@ export default function SelfTestScreen() {
       {running && <Text style={styles.text}>{words.running(state.done, state.of)}</Text>}
       {ended && (
         <View style={styles.section}>
-          <Text style={styles.text}>{words.done(ended.steps - ended.differs, ended.steps)}</Text>
-          {ended.left > 0 && <Text style={styles.error}>{words.left}</Text>}
+          <Text style={styles.text}>{selfTestSaid(ended, words)}</Text>
+          {ended.left > 0 ? (
+            <Text style={styles.error}>{words.left}</Text>
+          ) : (
+            <Text style={styles.text}>{words.later}</Text>
+          )}
           {button(words.share, () => void share(ended))}
           <Text style={styles.heading} accessibilityRole="header">
             {words.report}

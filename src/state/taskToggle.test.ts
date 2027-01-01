@@ -15,9 +15,9 @@ it('counts a second tap as the first until that one is through', async () => {
   const told: TaskTold = { said: 'Erledigt.', stands: 'whole', task, toCreate: [] };
   let answer = (_told: TaskTold) => {};
   const press = vi.fn(() => new Promise<TaskTold>((resolve) => (answer = resolve)));
-  const first = checkOff(task, { press }, 'widget');
+  const first = checkOff(task, { press }, { by: 'widget', request: 'tap' });
   expect(await checkOff(task, { press })).toBeNull();
-  expect(press.mock.calls).toEqual([[task, undefined, 'widget']]);
+  expect(press.mock.calls).toEqual([[task, undefined, { by: 'widget', request: 'tap' }]]);
   answer(told);
   expect(await first).toEqual(told);
   const second = checkOff(task, { press });

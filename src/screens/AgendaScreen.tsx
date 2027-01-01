@@ -43,6 +43,7 @@ import { CalendarPager } from '../components/CalendarPager';
 import { useCalendarPagerOwnsHeading } from '../components/useCalendarPagerOwnsHeading';
 import { CalendarViewSwitcher } from '../components/CalendarViewSwitcher';
 import { JumpToDateButton } from '../components/JumpToDateButton';
+import { NotLoaded } from '../components/NotLoaded';
 import { PendingGlyph } from '../components/PendingGlyph';
 import { CALENDAR_VIEW_ROUTE } from '../components/calendarViews';
 import { useDeferredLoading } from '../hooks/useDeferredLoading';
@@ -86,6 +87,8 @@ export default function AgendaScreen({
   const [calendars, setCalendars] = useState<Calendar[]>([]);
   const [colorLabels, setColorLabels] = useState<ColorLabel[]>([]);
   const [view, setView] = useState<CalendarView>(EMPTY_VIEW);
+  // What `view` was read for: it stays until the next days are read.
+  const [viewOf, setViewOf] = useState<ReturnType<typeof rangeOf> | null>(null);
   const [loading, setLoading] = useState(true);
   // "Loading …" only when the wait is long enough to notice (desktop parity).
   const showLoading = useDeferredLoading(loading);
@@ -165,6 +168,7 @@ export default function AgendaScreen({
       setCalendars(cals);
       setColorLabels(labels);
       setView(calendarView(shown));
+      setViewOf(range);
       hasLoadedRef.current = true;
     } catch (err) {
       if (reqToken.current !== token) return;
@@ -403,6 +407,7 @@ export default function AgendaScreen({
         onNext={() => stepMonths(1)}
         periodLabel={rangeLabel}
       >
+      <NotLoaded key={range.start.getTime()} unread={viewOf === range ? view.unread : null} />
       {loading ? (
         // Deferred (see useDeferredLoading): a fast warm load never flashes
         // the text, and the empty-state must not show while the answer is
@@ -413,7 +418,7 @@ export default function AgendaScreen({
           </Text>
         ) : null
       ) : entries.length === 0 ? (
-        <Text style={styles.muted}>{t('views.agenda.empty')}</Text>
+        view.unread === null && <Text style={styles.muted}>{t('views.agenda.empty')}</Text>
       ) : (
         <ScrollView
           accessibilityRole="list"

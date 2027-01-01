@@ -1,5 +1,6 @@
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
 import {
   type MonthDay,
@@ -11,6 +12,7 @@ import {
   type Weekday,
 } from '@aperio/shared';
 
+import { landSoonOn } from '../a11y/landOn';
 import { useListFocusManager } from '../a11y/useListFocusManager';
 import { useThemedStyles, type ThemeColors } from '../theme';
 import { DateTimeFieldButton } from './DateTimeFieldButton';
@@ -39,7 +41,7 @@ type Frequency = NonNullable<TaskRepeat['frequency']>;
 /**
  * How a task repeats (DESIGN.md §9.12). What the task's list does not keep is left out: a row
  * you cannot tap is of no use on a touch screen. What the task already has stays to be read,
- * and to be changed to something else.
+ * with a hint, and to be changed to something else.
  */
 export function TaskRecurrenceSelector({
   value,
@@ -58,7 +60,10 @@ export function TaskRecurrenceSelector({
   const { t } = useTranslation();
   const styles = useThemedStyles(makeStyles);
   const update = (patch: Partial<TaskRepeat>) => onChange({ ...value, ...patch });
-  const { interval } = shown;
+  const { interval, on_demand: onDemand } = shown;
+  const keepsFrequency = shown.frequencies.some(
+    ({ frequency, kept }) => frequency === value.frequency && kept,
+  );
   const keepsEnd = shown.ends.some(({ ends, kept }) => ends === value.ends && kept);
   const intervalLabel =
     value.frequency !== null
@@ -66,6 +71,12 @@ export function TaskRecurrenceSelector({
           unit: t(`dialogs.task.recurrence.unit.${value.frequency.toUpperCase()}`),
         })
       : '';
+  const endRef = useRef<ViewInstance>(null);
+  const notKept = (
+    <Text style={styles.hint} accessibilityRole="text">
+      {t('dialogs.task.recurrence.unsupportedHint')}
+    </Text>
+  );
 
   return (
     <View style={styles.group}>
@@ -83,6 +94,7 @@ export function TaskRecurrenceSelector({
         ]}
         onChange={(to) => onFrequency(to || null)}
       />
+      {value.frequency !== null && !keepsFrequency && notKept}
 
       {value.frequency !== null && (
         <>
@@ -92,10 +104,18 @@ export function TaskRecurrenceSelector({
             value={value.placement}
             options={[
               { value: 'schedule', label: t('dialogs.task.recurrence.placement.schedule') },
-              { value: 'backlog', label: t('dialogs.task.recurrence.placement.backlog') },
+              ...(onDemand.kept || value.placement === 'backlog'
+                ? [
+                    {
+                      value: 'backlog' as const,
+                      label: t('dialogs.task.recurrence.placement.backlog'),
+                    },
+                  ]
+                : []),
             ]}
             onChange={(placement) => update({ placement })}
           />
+          {value.placement === 'backlog' && !onDemand.kept && notKept}
 
           {/* From the day the task was for, or from the one it was done on. */}
           <SelectFieldButton<TaskRepeat['anchor']>
@@ -103,13 +123,18 @@ export function TaskRecurrenceSelector({
             value={value.anchor}
             options={[
               { value: 'from_date', label: t('dialogs.task.recurrence.anchor.fromDate') },
-              {
-                value: 'from_completion',
-                label: t('dialogs.task.recurrence.anchor.fromCompletion'),
-              },
+              ...(onDemand.kept || value.anchor === 'from_completion'
+                ? [
+                    {
+                      value: 'from_completion' as const,
+                      label: t('dialogs.task.recurrence.anchor.fromCompletion'),
+                    },
+                  ]
+                : []),
             ]}
             onChange={(anchor) => update({ anchor })}
           />
+          {value.anchor === 'from_completion' && !onDemand.kept && notKept}
 
           {interval && (
             <View style={styles.field}>
@@ -124,6 +149,7 @@ export function TaskRecurrenceSelector({
                 editable={interval.kept}
                 onChange={(next) => update({ interval: next })}
               />
+              {!interval.kept && notKept}
               {interval.least === 0 && (
                 <Text style={styles.hint} accessibilityRole="text">
                   {t('dialogs.task.recurrence.backlogIntervalHint')}
@@ -165,10 +191,17 @@ export function TaskRecurrenceSelector({
             </View>
           )}
 
-          <FixedDatesEditor
-            value={value.fixed_dates}
-            onChange={(fixed_dates) => update({ fixed_dates })}
-          />
+          {(onDemand.kept || value.fixed_dates.length > 0) && (
+            <FixedDatesEditor
+              value={value.fixed_dates}
+              onChange={(fixed_dates) => {
+                update({ fixed_dates });
+                // With the last one the whole field goes, and its button to add one.
+                if (!onDemand.kept && fixed_dates.length === 0) landSoonOn(endRef);
+              }}
+            />
+          )}
+          {value.fixed_dates.length > 0 && !onDemand.kept && notKept}
 
           <SelectFieldButton<RepeatEnds>
             label={t('dialogs.task.recurrence.endLabel')}
@@ -177,7 +210,9 @@ export function TaskRecurrenceSelector({
               .filter(({ ends, kept }) => kept || ends === value.ends)
               .map(({ ends }) => ({ value: ends, label: t(END_KEYS[ends]) }))}
             onChange={(to) => onStep({ set: 'ends', to, today: todayIsoKey() })}
+            buttonRef={endRef}
           />
+          {!keepsEnd && notKept}
 
           {value.ends === 'after' && (
             <View style={styles.field}>

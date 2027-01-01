@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { calendarView, coreDoor, dateWords, localTimeZone, readErrorMessage } from '@aperio/shared';
+import type { Message } from '@aperio/shared';
 
 import { calendarWindow, listCalendars } from '../api/calendar';
 import { CalendarActions } from '../components/CalendarActions';
@@ -18,6 +19,7 @@ import { CalendarPager } from '../components/CalendarPager';
 import { useCalendarPagerOwnsHeading } from '../components/useCalendarPagerOwnsHeading';
 import { CalendarViewSwitcher } from '../components/CalendarViewSwitcher';
 import { CALENDAR_VIEW_ROUTE } from '../components/calendarViews';
+import { NotLoaded } from '../components/NotLoaded';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useCacheReload } from '../state/cacheObserver';
 import { useHiddenCalendars } from '../state/visibility';
@@ -44,6 +46,8 @@ export default function YearScreen({ navigation, route }: RootStackScreenProps<'
     return (Number.isNaN(seed.getTime()) ? new Date() : seed).getFullYear();
   });
   const [counts, setCounts] = useState<number[]>(() => Array<number>(12).fill(0));
+  // Of the year it was read for: the next one is not read yet when it comes.
+  const [unread, setUnread] = useState<{ year: number; of: Message | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,12 +76,14 @@ export default function YearScreen({ navigation, route }: RootStackScreenProps<'
       });
       if (reqToken.current !== token) return;
       const next = Array<number>(12).fill(0);
+      const view = calendarView(shown);
       // An appointment counts in the month it begins in.
-      for (const [dayKey, rows] of calendarView(shown).days) {
+      for (const [dayKey, rows] of view.days) {
         const month = Number(dayKey.slice(5, 7)) - 1;
         next[month] += rows.filter((row) => (row.dayOfEvent?.day ?? 1) === 1).length;
       }
       setCounts(next);
+      setUnread({ year, of: view.unread });
     } catch (err) {
       if (reqToken.current !== token) return;
       const message = readErrorMessage(err, t);
@@ -190,6 +196,8 @@ export default function YearScreen({ navigation, route }: RootStackScreenProps<'
           {error}
         </Text>
       )}
+
+      <NotLoaded key={year} unread={unread?.year === year ? unread.of : null} />
 
       {/* Three-finger swipe (VoiceOver) / horizontal flick pages between years;
           vertical scrolling stays with the month list. Mirrors MonthScreen. */}

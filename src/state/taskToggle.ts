@@ -1,4 +1,4 @@
-import type { SavedBy, Task, TaskActions, TaskTold } from '@aperio/shared';
+import type { Asked, Task, TaskActions, TaskTold } from '@aperio/shared';
 
 import { logLine } from '../api/logs';
 
@@ -17,13 +17,14 @@ const underWay = new Set<string>();
  * has not changed yet: it does nothing. The core would only take it up once the
  * first has ended, and a repeating task could be done for its next turn too.
  *
- * `by` says where the tap was: what the provider turns away of one on the home
- * screen's widget stays in the list of the pending changes.
+ * `asked` says where the tap was: what the provider turns away of one on the home
+ * screen's widget stays in the list of the pending changes, and by its id one that is
+ * handed over once more counts once.
  */
 export async function checkOff(
   task: Task,
   { press }: Pick<TaskActions, 'press'>,
-  by: SavedBy = 'you',
+  asked?: Asked,
 ): Promise<TaskTold | null> {
   if (underWay.has(task.id)) return null;
   underWay.add(task.id);
@@ -31,7 +32,7 @@ export async function checkOff(
   // the host logs the provider request, this line the start (TODO B13, 218).
   void logLine('info', 'task check-off: started');
   try {
-    return await press(task, undefined, by);
+    return await press(task, undefined, asked);
   } finally {
     underWay.delete(task.id);
   }

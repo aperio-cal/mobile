@@ -22,6 +22,9 @@ pub enum DeviceCalError {
     /// One occurrence of a series cannot be written on its own here.
     #[error("occurrence not writable: {detail}")]
     OccurrenceNotWritable { detail: String },
+    /// The platform has no such rule for a series.
+    #[error("rule not storable: {detail}")]
+    RuleNotStorable { detail: String },
     /// The store holds something else by now than what is to be changed.
     #[error("changed since it was read: {detail}")]
     Outdated { detail: String },
@@ -54,22 +57,30 @@ pub trait DeviceEventStoreBridge: Send + Sync {
     fn supports_reminders(&self) -> bool;
     /// JSON `Vec<Calendar>`.
     fn list_calendars(&self) -> Result<String, DeviceCalError>;
-    /// JSON `Vec<Event>` for `calendar_id` within `[start, end]` (RFC 3339).
+    /// The name of the time zone this device is in.
+    fn zone(&self) -> String;
+    /// JSON: what `calendar_id` has within `[start, end]` (RFC 3339), a series by its dates
+    /// and once by itself (`shared/contracts/deviceEventSeries.json`).
     fn get_events(
         &self,
         calendar_id: String,
         start: String,
         end: String,
     ) -> Result<String, DeviceCalError>;
+    /// JSON: one series with the dates of it that were changed or deleted, or with all of them
+    /// where the platform does not say which.
+    fn get_series(&self, calendar_id: String, series: String) -> Result<String, DeviceCalError>;
     /// `event_json` is a `NewEvent`; returns the created `Event` JSON.
     fn create_event(
         &self,
         calendar_id: String,
         event_json: String,
     ) -> Result<String, DeviceCalError>;
-    /// `event_json` is an `Event`; returns the updated `Event` JSON.
+    /// `event_json` names an event, a date of a series or all of one, and has what it is to
+    /// become; returns it as it is then.
     fn update_event(&self, event_json: String) -> Result<String, DeviceCalError>;
-    fn delete_event(&self, event_id: String) -> Result<(), DeviceCalError>;
+    /// `reference` names it as `event_json` does for `update_event`.
+    fn delete_event(&self, reference: String) -> Result<(), DeviceCalError>;
     /// JSON `Vec<TaskList>` (the device's reminder lists).
     fn list_reminder_lists(&self) -> Result<String, DeviceCalError>;
     /// JSON `Vec<Task>` for one reminder list.
@@ -114,7 +125,20 @@ fn to_core_dev_err(e: DeviceCalError) -> cal_core::Error {
             cal_core::WriteRefusal::OccurrenceNotWritable,
             detail,
         ),
+        DeviceCalError::RuleNotStorable { detail } => cal_core::Error::refused(
+            cal_core::ErrorClass::Unsupported,
+            cal_core::WriteRefusal::RuleNotStorable,
+            detail,
+        ),
         DeviceCalError::Outdated { detail } => cal_core::Error::Conflict(detail),
+    }
+}
+
+/// Nothing was written that could be outdated: what was to be read is not there.
+fn of_a_read(err: DeviceCalError) -> cal_core::Error {
+    match err {
+        DeviceCalError::Outdated { detail } => cal_core::Error::NotFound(detail),
+        err => to_core_dev_err(err),
     }
 }
 
@@ -133,6 +157,10 @@ impl DeviceCalendarProvider for BridgeDeviceProvider {
         self.bridge.access_status()
     }
 
+    fn zone(&self) -> String {
+        self.bridge.zone()
+    }
+
     fn list_calendars(&self) -> cal_core::Result<String> {
         self.bridge.list_calendars().map_err(to_core_dev_err)
     }
@@ -141,6 +169,12 @@ impl DeviceCalendarProvider for BridgeDeviceProvider {
         self.bridge
             .get_events(calendar_id.to_string(), start.to_string(), end.to_string())
             .map_err(to_core_dev_err)
+    }
+
+    fn get_series(&self, calendar_id: &str, series: &str) -> cal_core::Result<String> {
+        self.bridge
+            .get_series(calendar_id.to_string(), series.to_string())
+            .map_err(of_a_read)
     }
 
     fn create_event(&self, calendar_id: &str, event_json: &str) -> cal_core::Result<String> {
@@ -155,9 +189,9 @@ impl DeviceCalendarProvider for BridgeDeviceProvider {
             .map_err(to_core_dev_err)
     }
 
-    fn delete_event(&self, event_id: &str) -> cal_core::Result<()> {
+    fn delete_event(&self, reference: &str) -> cal_core::Result<()> {
         self.bridge
-            .delete_event(event_id.to_string())
+            .delete_event(reference.to_string())
             .map_err(to_core_dev_err)
     }
 
@@ -194,17 +228,24 @@ impl DeviceCalendarProvider for BridgeDeviceProvider {
 mod tests {
     use super::*;
 
-    /// An occurrence the phone cannot write is refused with what it is about, for the app to
-    /// say so; what the native side threw without a name is a failed call and no crash.
+    /// An occurrence or a rule the phone cannot write is refused with what it is about, for the
+    /// app to say so; what the native side threw without a name is a failed call and no crash.
     #[test]
     fn what_the_phone_says_reaches_the_core() {
         let detail = "no-occurrence".to_owned();
         let refused = to_core_dev_err(DeviceCalError::OccurrenceNotWritable { detail });
         let why = cal_core::WriteRefusal::OccurrenceNotWritable;
         assert_eq!(refused.refusal(), Some(why));
+        let detail = "provider-refused".to_owned();
+        let refused = to_core_dev_err(DeviceCalError::RuleNotStorable { detail });
+        let why = cal_core::WriteRefusal::RuleNotStorable;
+        assert_eq!(refused.refusal(), Some(why));
         let detail = "moved".to_owned();
         let outdated = to_core_dev_err(DeviceCalError::Outdated { detail });
         assert!(matches!(outdated, cal_core::Error::Conflict(it) if it == "moved"));
+        let detail = "gone".to_owned();
+        let gone = of_a_read(DeviceCalError::Outdated { detail });
+        assert!(matches!(gone, cal_core::Error::NotFound(it) if it == "gone"));
         let thrown = uniffi::UnexpectedUniFFICallbackError::new("SQLiteException");
         let failed = to_core_dev_err(thrown.into());
         assert_eq!(failed.refusal(), None);

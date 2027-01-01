@@ -33,6 +33,10 @@ object WidgetStore {
 
   private fun actionsDir(context: Context): File = File(dir(context), "actions")
 
+  /** The queued actions, without one that is still being written. */
+  private fun actionFiles(context: Context): List<File> =
+    actionsDir(context).listFiles()?.filter { it.extension == "json" } ?: emptyList()
+
   /**
    * Replace the snapshot.
    *
@@ -69,7 +73,8 @@ object WidgetStore {
    *
    * ONE file per action, never one shared file: the widget's receiver and the
    * app's JavaScript both write here, and a read-modify-write on a common file
-   * loses whichever tap lost the race.
+   * loses whichever tap lost the race. Written beside it and renamed, as whoever
+   * reads removes a file it cannot make sense of, and half a one would be that.
    */
   fun enqueue(context: Context, itemId: String, containerId: String) {
     try {
@@ -84,7 +89,10 @@ object WidgetStore {
           .put("itemId", itemId)
           .put("containerId", containerId)
           .put("at", isoNow())
-      File(directory, "${java.util.UUID.randomUUID()}.json").writeText(payload.toString())
+      val file = File(directory, "${java.util.UUID.randomUUID()}.json")
+      val scratch = File(directory, "${file.name}.writing")
+      scratch.writeText(payload.toString())
+      scratch.renameTo(file)
     } catch (_: Exception) {
       // Silent: a widget has nowhere to report an error to, and the task is
       // still there to tick in the app.
@@ -94,14 +102,13 @@ object WidgetStore {
   /** Item ids with a queued tap, so the widget can hide a row it has already
    *  been told about — one that stays put reads as a control that does nothing. */
   fun pendingTaps(context: Context): Set<String> {
-    val files = actionsDir(context).listFiles() ?: return emptySet()
     val ids = mutableSetOf<String>()
-    for (file in files) {
+    for (file in actionFiles(context)) {
       try {
         val obj = JSONObject(file.readText())
         if (obj.optString("action") == "toggle") ids.add(obj.optString("itemId"))
       } catch (_: Exception) {
-        // A half-written or corrupt file is dropped rather than retried forever.
+        // A corrupt file is dropped rather than retried forever.
         file.delete()
       }
     }
@@ -110,9 +117,8 @@ object WidgetStore {
 
   /** Every queued action as a JSON array, each entry carrying the file's `id`. */
   fun pendingJson(context: Context): String {
-    val files = actionsDir(context).listFiles() ?: return "[]"
     val out = JSONArray()
-    for (file in files) {
+    for (file in actionFiles(context)) {
       try {
         val obj = JSONObject(file.readText())
         obj.put("id", file.nameWithoutExtension)

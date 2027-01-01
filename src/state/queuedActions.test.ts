@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { coreError, Facts } from '@aperio/shared/testing/coreErrors';
@@ -21,6 +23,7 @@ const storage = vi.hoisted(() => () => ({
 const phone = vi.hoisted(() => ({
   pending: [] as Record<string, unknown>[],
   cleared: [] as string[],
+  keepsFiles: false,
   alerts: [] as string[],
   canShow: null as Promise<void> | null,
   createEvent: vi.fn(),
@@ -44,6 +47,7 @@ vi.mock('../../modules/cal-ffi', () => ({
   default: {
     pendingWidgetActionsJson: async () => JSON.stringify(phone.pending),
     clearWidgetAction: async (id: string) => {
+      if (phone.keepsFiles) throw new Error('busy');
       phone.cleared.push(id);
       phone.pending = phone.pending.filter((one) => one.id !== id);
     },
@@ -98,6 +102,7 @@ beforeEach(() => {
 afterEach(() => {
   phone.pending = [];
   phone.cleared = [];
+  phone.keepsFiles = false;
   store.clear();
   phone.alerts = [];
   phone.canShow = null;
@@ -182,10 +187,38 @@ describe('a check-off on the widget', () => {
     phone.pending = [tap];
     phone.checkOff.mockResolvedValue({ said: 'Nein.', stands: 'nothing', task: null, toCreate: [] });
     expect(await drain()).toBe(true);
-    const [[task, , by]] = phone.checkOff.mock.calls;
-    expect([task.id, by]).toEqual(['task-1', 'widget']);
+    const [[task, , asked]] = phone.checkOff.mock.calls;
+    expect([task.id, asked]).toEqual(['task-1', { by: 'widget', request: 'w' }]);
     expect(phone.cleared).toEqual(['w']);
     expect(await told()).toEqual([]);
+  });
+
+  it('is handed over under the same id where its file could not be removed', async () => {
+    phone.pending = [tap];
+    phone.keepsFiles = true;
+    await drain();
+    await drain();
+    const ids = phone.checkOff.mock.calls.map(([, , asked]) => asked.request);
+    expect(ids).toEqual(['w', 'w']);
+  });
+
+  it('counts once where the row was tapped twice before it was hidden', async () => {
+    phone.pending = [tap, { ...tap, id: 'w2' }];
+    await drain();
+    expect(phone.checkOff).toHaveBeenCalledTimes(1);
+    expect(phone.cleared).toEqual(['w', 'w2']);
+  });
+
+  it('goes out in the order of the taps', async () => {
+    const at = (minute: number) => `2027-01-01T10:0${minute}:00Z`;
+    const rows = ['task-1', 'task-2'].map((id) => ({ id, list_id: 'list-1', status: 'open' }));
+    phone.getTasks.mockResolvedValue(rows);
+    phone.pending = [
+      { ...tap, id: 'later', itemId: 'task-2', at: at(5) },
+      { ...tap, id: 'first', at: at(1) },
+    ];
+    await drain();
+    expect(phone.cleared).toEqual(['first', 'later']);
   });
 
   it('goes by the rows the one before it left', async () => {
@@ -213,5 +246,20 @@ describe('a check-off on the widget', () => {
     await drain();
     expect(phone.cleared).toEqual(['w']);
     expect(phone.checkOff).not.toHaveBeenCalled();
+  });
+});
+
+describe('the name of a queued file', () => {
+  // The app goes by it as the id of the request. One used again would be taken for one
+  // that was carried out.
+  it.each([
+    ['targets/widget/Actions.swift', /"\\\(UUID\(\)\.uuidString\)\.json"/],
+    ['ios-app/AperioShortcuts.swift', /"\\\(UUID\(\)\.uuidString\)\.json"/],
+    [
+      'modules/cal-ffi/android/src/main/java/expo/modules/calffi/WidgetStore.kt',
+      /"\$\{java\.util\.UUID\.randomUUID\(\)\}\.json"/,
+    ],
+  ])('is a new one each time in %s', (file, name) => {
+    expect(readFileSync(file, 'utf8')).toMatch(name);
   });
 });

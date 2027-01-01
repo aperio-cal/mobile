@@ -121,7 +121,12 @@ async function backgroundRound(): Promise<BackgroundTask.BackgroundTaskResult> {
     // and with it the reminders, the Live Activities and the widget below.
     if (await hostCall('get_sync_status').then((s) => s.configured, () => false)) {
       try {
-        applied = (await syncNow('background')).applied;
+        const round = await syncNow('background');
+        applied = round.applied;
+        const short = round.not_fetched ?? round.not_sent;
+        if (short != null) {
+          void logLine('warn', `background round: device sync not whole: ${short.message}`);
+        }
       } catch (err) {
         syncFailed = true;
         void logLine(

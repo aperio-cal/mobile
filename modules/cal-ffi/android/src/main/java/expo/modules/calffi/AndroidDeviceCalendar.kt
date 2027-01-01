@@ -13,6 +13,8 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.cal_ffi.DeviceCalException
@@ -34,7 +36,12 @@ import uniffi.cal_ffi.DeviceEventStoreBridge
  * (`EVENT_END_TIMEZONE`): the rule that reads them, and the one that decides
  * what to write, is the Rust adapter's. [applyZones] applies it, keeps the
  * stored zone where a write names none Android lists (A1), and gives a new
- * row UTC where the provider needs a zone.
+ * row UTC where the provider needs a zone. An all-day event's edges cross as
+ * midnights of this device, as EventKit has them; CalendarProvider stores them
+ * as midnights in UTC ([deviceMidnight], [utcMidnight]).
+ *
+ * A row read from a series is one occurrence of it, and a write reaches only
+ * that one: the provider keeps it as an exception of the series.
  *
  * The runtime permission REQUEST happens in the RN layer (`PermissionsAndroid`)
  * — when the account is added, at start (once per device, decision 172) and on
@@ -194,15 +201,13 @@ class AndroidDeviceCalendar(private val context: Context) : DeviceEventStoreBrid
         val begin = cursor.getLong(4)
         val obj = JSONObject()
         // Suffix the occurrence start so a recurring series' instances stay
-        // distinct cal_core ids (baseEventId strips it back off for writes).
+        // distinct cal_core ids, and a write finds its occurrence again.
         obj.put("id", "$eventId#${begin / 1000}")
         obj.put("calendar_id", calendarId)
         obj.put("title", cursor.getString(1) ?: "")
         if (!cursor.isNull(2)) obj.put("description", cursor.getString(2))
         if (!cursor.isNull(3)) obj.put("location", cursor.getString(3))
-        obj.put("start", iso(begin))
-        obj.put("end", iso(cursor.getLong(5)))
-        obj.put("all_day", cursor.getInt(6) == 1)
+        putTimes(obj, begin, cursor.getLong(5), cursor.getInt(6) == 1)
         putZone(obj, "tzid", cursor, startZone)
         putZone(obj, "end_tzid", cursor, endZone)
         out.put(obj)
@@ -255,23 +260,113 @@ class AndroidDeviceCalendar(private val context: Context) : DeviceEventStoreBrid
   override fun updateEvent(eventJson: String): String {
     requireWrite()
     val write = JSONObject(eventJson)
-    val id = baseEventId(write.optString("id", ""))
-      ?: throw DeviceCalException.Backend("event id required for update")
+    val id = write.optString("id", "")
+    val row = storedRow(id) ?: throw DeviceCalException.Outdated("the event is gone")
     val calendarId = write.getString("calendar_id")
     val values = ContentValues()
     applyEventValues(write, values, creating = false)
-    context.contentResolver.update(
-      ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), values, null, null,
-    )
-    return readEventById(id, calendarId)
+    if (!row.repeats) {
+      context.contentResolver.update(row.uri, values, null, null)
+      return readEventById(row.id, calendarId)
+    }
+    // An exception names how long it is instead of its end.
+    val millis = values.getAsLong(CalendarContract.Events.DTEND) -
+      values.getAsLong(CalendarContract.Events.DTSTART)
+    values.remove(CalendarContract.Events.DTEND)
+    values.put(CalendarContract.Events.DURATION, "P${millis / 1000}S")
+    return readEventById(writeException(row, id, values), calendarId)
   }
 
   override fun deleteEvent(eventId: String) {
     requireWrite()
-    val id = baseEventId(eventId) ?: return // Malformed / already gone — idempotent.
-    context.contentResolver.delete(
-      ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), null, null,
+    val row = storedRow(eventId) ?: return // Malformed / already gone — idempotent.
+    val cancelled = ContentValues()
+    cancelled.put(CalendarContract.Events.STATUS, CalendarContract.Events.STATUS_CANCELED)
+    when {
+      row.repeats -> writeException(row, eventId, cancelled)
+      // Deleted, it would give the series its own occurrence back.
+      row.standsForOne -> context.contentResolver.update(row.uri, cancelled, null, null)
+      else -> context.contentResolver.delete(row.uri, null, null)
+    }
+  }
+
+  /** What the provider stores behind an id [getEvents] gave. */
+  private class StoredRow(
+    val id: Long,
+    /** A series: every occurrence that is not an exception has this row. */
+    val repeats: Boolean,
+    /**
+     * It hides the occurrence its series makes, which it does by the series' sync id. Without
+     * one the provider takes an exception for an event like any other.
+     */
+    val standsForOne: Boolean,
+    val isSynced: Boolean,
+  ) {
+    val uri: Uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
+  }
+
+  /** The row of an event, null where the id names none or it is gone. */
+  private fun storedRow(eventId: String): StoredRow? {
+    val id = eventId.substringBefore("#").toLongOrNull() ?: return null
+    val columns = arrayOf(
+      CalendarContract.Events.RRULE,
+      CalendarContract.Events.RDATE,
+      CalendarContract.Events.ORIGINAL_SYNC_ID,
+      CalendarContract.Events._SYNC_ID,
+      CalendarContract.Events.DELETED,
+      CalendarContract.Events.STATUS,
     )
+    val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
+    return context.contentResolver.query(uri, columns, null, null, null)?.use { cursor ->
+      if (!cursor.moveToFirst()) return null
+      val has = { column: Int -> !cursor.getString(column).isNullOrEmpty() }
+      // A deleted event keeps its row until it is synced, and a deleted occurrence for good.
+      val isCancelled = has(5) && cursor.getInt(5) == CalendarContract.Events.STATUS_CANCELED
+      if (cursor.getInt(4) != 0 || (has(2) && isCancelled)) return null
+      StoredRow(id, has(0) || has(1), has(2), has(3))
+    }
+  }
+
+  /**
+   * Whether the series still makes an occurrence at [millis]. The provider does not ask: one
+   * that was moved meanwhile would get another beside it, and a deleted one would stay.
+   */
+  private fun occursAt(seriesId: Long, millis: Long): Boolean {
+    val range = CalendarContract.Instances.CONTENT_URI.buildUpon()
+    ContentUris.appendId(range, millis)
+    ContentUris.appendId(range, millis)
+    return context.contentResolver.query(
+      range.build(),
+      arrayOf(CalendarContract.Instances._ID),
+      "${CalendarContract.Instances.EVENT_ID} = ? AND ${CalendarContract.Instances.BEGIN} = ?",
+      arrayOf(seriesId.toString(), millis.toString()),
+      null,
+    )?.use { it.count > 0 } ?: false
+  }
+
+  /**
+   * Gives the occurrence of [series] that [eventId] names a row of its own with [values], and
+   * returns its id. The provider hides the occurrence the series makes there by the series' sync
+   * id alone, so without one (a calendar no account syncs, or a series not synced yet) the
+   * occurrence would stand there twice, or a deleted one would stay.
+   */
+  private fun writeException(series: StoredRow, eventId: String, values: ContentValues): Long {
+    val start = eventId.substringAfter("#", "").toLongOrNull()
+    if (start == null || !series.isSynced) {
+      val why = if (start == null) "no-occurrence" else "series-not-synced"
+      throw DeviceCalException.OccurrenceNotWritable(why)
+    }
+    if (!occursAt(series.id, start * 1000)) {
+      throw DeviceCalException.Outdated("no occurrence there any more")
+    }
+    values.put(CalendarContract.Events.ORIGINAL_INSTANCE_TIME, start * 1000)
+    val uri = ContentUris.withAppendedId(
+      CalendarContract.Events.CONTENT_EXCEPTION_URI, series.id,
+    )
+    // A series of single dates (RDATE alone) takes none, for one.
+    val made = context.contentResolver.insert(uri, values)
+      ?: throw DeviceCalException.OccurrenceNotWritable("provider-refused")
+    return ContentUris.parseId(made)
   }
 
   // ── Reminders: unsupported on Android (no system reminders app) ──
@@ -290,15 +385,16 @@ class AndroidDeviceCalendar(private val context: Context) : DeviceEventStoreBrid
 
   private fun applyEventValues(write: JSONObject, values: ContentValues, creating: Boolean) {
     values.put(CalendarContract.Events.TITLE, write.getString("title"))
-    if (write.has("description")) {
-      values.put(CalendarContract.Events.DESCRIPTION, write.getString("description"))
-    }
-    if (write.has("location")) {
-      values.put(CalendarContract.Events.EVENT_LOCATION, write.getString("location"))
-    }
-    values.put(CalendarContract.Events.DTSTART, parseInstant(write.getString("start")))
-    values.put(CalendarContract.Events.DTEND, parseInstant(write.getString("end")))
+    // What is not sent was cleared.
+    val text = { key: String -> if (write.isNull(key)) null else write.getString(key) }
+    values.put(CalendarContract.Events.DESCRIPTION, text("description"))
+    values.put(CalendarContract.Events.EVENT_LOCATION, text("location"))
     val allDay = write.optBoolean("all_day", false)
+    val edge = { key: String ->
+      parseInstant(write.getString(key)).let { if (allDay) utcMidnight(it) else it }
+    }
+    values.put(CalendarContract.Events.DTSTART, edge("start"))
+    values.put(CalendarContract.Events.DTEND, edge("end"))
     values.put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
     applyZones(write, values, allDay, creating)
   }
@@ -377,9 +473,8 @@ class AndroidDeviceCalendar(private val context: Context) : DeviceEventStoreBrid
         obj.put("title", cursor.getString(0) ?: "")
         if (!cursor.isNull(1)) obj.put("description", cursor.getString(1))
         if (!cursor.isNull(2)) obj.put("location", cursor.getString(2))
-        obj.put("start", iso(dtStart))
-        obj.put("end", iso(if (cursor.isNull(4)) dtStart else cursor.getLong(4)))
-        obj.put("all_day", cursor.getInt(5) == 1)
+        val dtEnd = if (cursor.isNull(4)) dtStart else cursor.getLong(4)
+        putTimes(obj, dtStart, dtEnd, cursor.getInt(5) == 1)
         // The answer carries the zones too: the host keeps it, and hands it
         // to the editor that saved.
         putZone(obj, "tzid", cursor, 6)
@@ -406,6 +501,22 @@ class AndroidDeviceCalendar(private val context: Context) : DeviceEventStoreBrid
     if (!hasWritePermission()) throw DeviceCalException.PermissionDenied()
   }
 
+  private fun putTimes(obj: JSONObject, start: Long, end: Long, allDay: Boolean) {
+    obj.put("start", iso(if (allDay) deviceMidnight(start) else start))
+    obj.put("end", iso(if (allDay) deviceMidnight(end) else end))
+    obj.put("all_day", allDay)
+  }
+
+  /** The midnight on this device of a day the provider stores as midnight in UTC. */
+  private fun deviceMidnight(utc: Long): Long =
+    Instant.ofEpochMilli(utc).atZone(ZoneOffset.UTC).toLocalDate()
+      .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+  /** The midnight in UTC of the day an instant has on this device. */
+  private fun utcMidnight(instant: Long): Long =
+    Instant.ofEpochMilli(instant).atZone(ZoneId.systemDefault()).toLocalDate()
+      .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
   /** RFC-3339 → epoch millis. */
   private fun parseInstant(value: String): Long =
     try {
@@ -419,7 +530,4 @@ class AndroidDeviceCalendar(private val context: Context) : DeviceEventStoreBrid
 
   /** CalendarProvider colour int (ARGB) → `#RRGGBB`. */
   private fun hexColor(argb: Int): String = String.format("#%06X", 0xFFFFFF and argb)
-
-  /** Strip the occurrence suffix `getEvents` appends, recovering the numeric id. */
-  private fun baseEventId(id: String): Long? = id.substringBefore("#").toLongOrNull()
 }

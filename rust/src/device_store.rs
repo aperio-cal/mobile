@@ -19,6 +19,20 @@ pub enum DeviceCalError {
     /// The native store call failed.
     #[error("device store error: {detail}")]
     Backend { detail: String },
+    /// One occurrence of a series cannot be written on its own here.
+    #[error("occurrence not writable: {detail}")]
+    OccurrenceNotWritable { detail: String },
+    /// The store holds something else by now than what is to be changed.
+    #[error("changed since it was read: {detail}")]
+    Outdated { detail: String },
+}
+
+/// What the native side threw and did not name: a failed call like any other. Without this it
+/// would end the app.
+impl From<uniffi::UnexpectedUniFFICallbackError> for DeviceCalError {
+    fn from(err: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::Backend { detail: err.reason }
+    }
 }
 
 /// Foreign-side bridge to the native device calendar + reminders store (iOS
@@ -95,6 +109,12 @@ fn to_core_dev_err(e: DeviceCalError) -> cal_core::Error {
             cal_core::Error::Unsupported("device calendar/reminders unavailable".into())
         }
         DeviceCalError::Backend { detail } => cal_core::Error::internal(detail),
+        DeviceCalError::OccurrenceNotWritable { detail } => cal_core::Error::refused(
+            cal_core::ErrorClass::Unsupported,
+            cal_core::WriteRefusal::OccurrenceNotWritable,
+            detail,
+        ),
+        DeviceCalError::Outdated { detail } => cal_core::Error::Conflict(detail),
     }
 }
 
@@ -167,5 +187,27 @@ impl DeviceCalendarProvider for BridgeDeviceProvider {
         self.bridge
             .delete_reminder(task_id.to_string())
             .map_err(to_core_dev_err)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An occurrence the phone cannot write is refused with what it is about, for the app to
+    /// say so; what the native side threw without a name is a failed call and no crash.
+    #[test]
+    fn what_the_phone_says_reaches_the_core() {
+        let detail = "no-occurrence".to_owned();
+        let refused = to_core_dev_err(DeviceCalError::OccurrenceNotWritable { detail });
+        let why = cal_core::WriteRefusal::OccurrenceNotWritable;
+        assert_eq!(refused.refusal(), Some(why));
+        let detail = "moved".to_owned();
+        let outdated = to_core_dev_err(DeviceCalError::Outdated { detail });
+        assert!(matches!(outdated, cal_core::Error::Conflict(it) if it == "moved"));
+        let thrown = uniffi::UnexpectedUniFFICallbackError::new("SQLiteException");
+        let failed = to_core_dev_err(thrown.into());
+        assert_eq!(failed.refusal(), None);
+        assert!(failed.to_string().contains("SQLiteException"), "{failed}");
     }
 }

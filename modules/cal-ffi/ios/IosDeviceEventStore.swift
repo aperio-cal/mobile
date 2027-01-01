@@ -416,10 +416,8 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     let store = openStore()
     defer { closeStore() }
     let write = try Self.decode(EventWrite.self, eventJson)
-    guard let id = write.id,
-      let event = store.event(withIdentifier: Self.baseEventId(id))
-    else {
-      throw DeviceCalError.Backend(detail: "event not found for update")
+    guard let id = write.id, let event = try Self.occurrence(id, in: store) else {
+      throw DeviceCalError.Outdated(detail: "the event is gone")
     }
     try Self.apply(write, to: event)
     do {
@@ -434,7 +432,7 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
   func deleteEvent(eventId: String) throws {
     let store = openStore()
     defer { closeStore() }
-    guard let event = store.event(withIdentifier: Self.baseEventId(eventId)) else {
+    guard let event = try Self.occurrence(eventId, in: store) else {
       // Already gone — delete is idempotent.
       return
     }
@@ -456,7 +454,7 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     }
     let reminder = EKReminder(eventStore: store)
     reminder.calendar = list
-    Self.apply(write, to: reminder)
+    try Self.apply(write, to: reminder)
     do {
       try store.save(reminder, commit: true)
     } catch {
@@ -474,7 +472,7 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     else {
       throw DeviceCalError.Backend(detail: "reminder not found for update")
     }
-    Self.apply(write, to: reminder)
+    try Self.apply(write, to: reminder)
     do {
       try store.save(reminder, commit: true)
     } catch {
@@ -523,6 +521,24 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     let priority: Int
     let dueDate: String?
     let dueTime: String?
+    /// Absent where the repeat stays as it is.
+    let `repeat`: RepeatWrite?
+  }
+
+  /// What becomes of a reminder's repeat. The Rust adapter decides, and sends
+  /// only what EventKit can hold.
+  private struct RepeatWrite: Decodable {
+    /// `clear`, `end` (the rule ends otherwise, the rest of it stays) or `set`.
+    let change: String
+    let frequency: String?
+    let interval: Int?
+    /// Two letters each, as in an RRULE.
+    let weekdays: [String]?
+    let dayOfMonth: Int?
+    /// Neither: the rule has no end.
+    let count: Int?
+    /// The last day, `YYYY-MM-DD`.
+    let until: String?
   }
 
   private static func apply(_ write: EventWrite, to event: EKEvent) throws {
@@ -544,10 +560,12 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
       event.timeZone = zone
     }
     event.startDate = start
-    event.endDate = end
+    // Aperio ends an all-day event at the next midnight, EventKit at the last
+    // second before it: the midnight might count as one more day.
+    event.endDate = write.allDay && end > start ? end.addingTimeInterval(-1) : end
   }
 
-  private static func apply(_ write: ReminderWrite, to reminder: EKReminder) {
+  private static func apply(_ write: ReminderWrite, to reminder: EKReminder) throws {
     reminder.title = write.title
     reminder.notes = write.description
     reminder.isCompleted = write.completed
@@ -572,17 +590,86 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
       start.day = due.day
       reminder.startDateComponents = start
     }
+    if let change = write.repeat {
+      try apply(change, to: reminder)
+    }
+  }
+
+  private static func apply(_ write: RepeatWrite, to reminder: EKReminder) throws {
+    switch write.change {
+    case "clear":
+      reminder.recurrenceRules = nil
+    case "end":
+      guard let rule = reminder.recurrenceRules?.first else {
+        throw DeviceCalError.Backend(detail: "no repeat rule to end")
+      }
+      reminder.recurrenceRules = [
+        EKRecurrenceRule(
+          recurrenceWith: rule.frequency,
+          interval: rule.interval,
+          daysOfTheWeek: rule.daysOfTheWeek,
+          daysOfTheMonth: rule.daysOfTheMonth,
+          monthsOfTheYear: rule.monthsOfTheYear,
+          weeksOfTheYear: rule.weeksOfTheYear,
+          daysOfTheYear: rule.daysOfTheYear,
+          setPositions: rule.setPositions,
+          end: recurrenceEnd(write))
+      ]
+    case "set":
+      let frequencies: [String: EKRecurrenceFrequency] = [
+        "daily": .daily, "weekly": .weekly, "monthly": .monthly, "yearly": .yearly,
+      ]
+      guard let frequency = write.frequency.flatMap({ frequencies[$0] }) else {
+        throw DeviceCalError.Backend(detail: "unknown repeat \(write.frequency ?? "")")
+      }
+      let weekdays = write.weekdays?.compactMap { token in
+        weekdayTokens.first { $0.value == token }.map { EKRecurrenceDayOfWeek($0.key) }
+      }
+      reminder.recurrenceRules = [
+        EKRecurrenceRule(
+          recurrenceWith: frequency,
+          interval: write.interval ?? 1,
+          daysOfTheWeek: weekdays,
+          daysOfTheMonth: write.dayOfMonth.map { [NSNumber(value: $0)] },
+          monthsOfTheYear: nil,
+          weeksOfTheYear: nil,
+          daysOfTheYear: nil,
+          setPositions: nil,
+          end: recurrenceEnd(write))
+      ]
+    default:
+      throw DeviceCalError.Backend(detail: "unknown change of a repeat \(write.change)")
+    }
+  }
+
+  /// The last day whole: a reminder may be due late on it.
+  private static func recurrenceEnd(_ write: RepeatWrite) -> EKRecurrenceEnd? {
+    if let count = write.count {
+      return EKRecurrenceEnd(occurrenceCount: count)
+    }
+    let last = dueComponents(date: write.until, time: "23:59:59")
+    return last.flatMap { Calendar(identifier: .gregorian).date(from: $0) }
+      .map { EKRecurrenceEnd(end: $0) }
   }
 
   // ── Shared dict builders (read responses + write responses) ──
 
   private static func eventDict(_ event: EKEvent, calendarId: String) -> [String: Any] {
+    // EventKit ends an all-day event within its last day, Aperio at the midnight
+    // after it.
+    var end: Date = event.endDate
+    if event.isAllDay {
+      let last = Calendar.current.startOfDay(for: end)
+      if last != end || end <= event.startDate {
+        end = Calendar.current.date(byAdding: .day, value: 1, to: last) ?? end
+      }
+    }
     var dict: [String: Any] = [
       "id": eventId(event),
       "calendar_id": calendarId,
       "title": event.title ?? "",
       "start": iso.string(from: event.startDate),
-      "end": iso.string(from: event.endDate),
+      "end": iso.string(from: end),
       "all_day": event.isAllDay,
     ]
     if let notes = event.notes { dict["description"] = notes }
@@ -614,6 +701,9 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     dict["created_at"] = iso.string(from: reminder.creationDate ?? Date())
     dict["updated_at"] = iso.string(
       from: reminder.lastModifiedDate ?? reminder.creationDate ?? Date())
+    if let modified = reminder.lastModifiedDate {
+      dict["version"] = isoFractional.string(from: modified)
+    }
     // iOS Reminders carry at most one rule; expose it as an RRULE body so
     // cal_core can recognise the repeat and Aperio can offer a scoped delete.
     if let rule = reminder.recurrenceRules?.first {
@@ -622,30 +712,22 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
     return dict
   }
 
-  /// Compact UTC formatter for an RRULE `UNTIL` (`yyyyMMddTHHmmssZ`). MUST NOT be
-  /// the `iso` formatter: cal_core parses the date part with `%Y%m%d` after
-  /// splitting on `T`, and the ISO-8601 dashed form (`2026-06-25`) fails that
-  /// parse, silently dropping the end bound and making the series read endless.
+  /// The day of an RRULE `UNTIL` on this device, without dashes: cal_core parses
+  /// `%Y%m%d`, and another shape would silently drop the end.
   private static let rruleUntil: DateFormatter = {
     let f = DateFormatter()
-    f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
-    f.timeZone = TimeZone(identifier: "UTC")
+    f.calendar = Calendar(identifier: .gregorian)
+    f.dateFormat = "yyyyMMdd"
+    f.timeZone = TimeZone.autoupdatingCurrent
     f.locale = Locale(identifier: "en_US_POSIX")
     return f
   }()
 
-  private static func rruleDay(_ weekday: EKWeekday) -> String {
-    switch weekday {
-    case .sunday: return "SU"
-    case .monday: return "MO"
-    case .tuesday: return "TU"
-    case .wednesday: return "WE"
-    case .thursday: return "TH"
-    case .friday: return "FR"
-    case .saturday: return "SA"
-    @unknown default: return "MO"
-    }
-  }
+  /// The weekdays as an RRULE names them.
+  private static let weekdayTokens: [EKWeekday: String] = [
+    .monday: "MO", .tuesday: "TU", .wednesday: "WE", .thursday: "TH", .friday: "FR",
+    .saturday: "SA", .sunday: "SU",
+  ]
 
   /// Serialize an EventKit recurrence rule to an RFC-5545 RRULE body (no
   /// `RRULE:` prefix). Only the parts cal_core models are emitted — FREQ,
@@ -665,7 +747,7 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
       parts.append("INTERVAL=\(rule.interval)")
     }
     if let days = rule.daysOfTheWeek, !days.isEmpty {
-      let byday = days.map { Self.rruleDay($0.dayOfTheWeek) }.joined(separator: ",")
+      let byday = days.compactMap { Self.weekdayTokens[$0.dayOfTheWeek] }.joined(separator: ",")
       parts.append("BYDAY=\(byday)")
     }
     if let monthDays = rule.daysOfTheMonth, !monthDays.isEmpty {
@@ -709,19 +791,37 @@ final class IosDeviceEventStore: DeviceEventStoreBridge, @unchecked Sendable {
 
   /// EventKit reuses `eventIdentifier` across a recurring series' occurrences, so
   /// suffix the occurrence start to give each expanded instance a distinct
-  /// cal_core `Event` id. [`baseEventId`] strips it back off for writes.
+  /// cal_core `Event` id. [`occurrence`] finds it again for writes.
   private static func eventId(_ event: EKEvent) -> String {
     let base = event.eventIdentifier ?? event.calendarItemIdentifier
     return "\(base)#\(Int(event.startDate.timeIntervalSince1970))"
   }
 
-  /// Strip the occurrence suffix `eventId` appends, recovering the EventKit
-  /// identifier for `event(withIdentifier:)`.
-  private static func baseEventId(_ id: String) -> String {
-    if let hashIndex = id.lastIndex(of: "#") {
-      return String(id[..<hashIndex])
+  /// The event an id `eventId` gave names, none where it is gone. It is looked
+  /// for around its start: of a series `event(withIdentifier:)` answers with
+  /// the FIRST occurrence, whichever was meant, and Apple does not say what it
+  /// does where that one was changed or deleted (TN3130). Throws where the
+  /// series is there and has none at that time any more.
+  private static func occurrence(_ id: String, in store: EKEventStore) throws -> EKEvent? {
+    guard let hash = id.lastIndex(of: "#"),
+      let start = TimeInterval(id[id.index(after: hash)...])
+    else {
+      return store.event(withIdentifier: id)
     }
-    return id
+    let day: TimeInterval = 24 * 60 * 60
+    let predicate = store.predicateForEvents(
+      withStart: Date(timeIntervalSince1970: start - day),
+      end: Date(timeIntervalSince1970: start + day),
+      calendars: nil)
+    if let meant = store.events(matching: predicate).first(where: { eventId($0) == id }) {
+      return meant
+    }
+    guard let event = store.event(withIdentifier: String(id[..<hash])) else { return nil }
+    if event.hasRecurrenceRules || event.isDetached {
+      throw DeviceCalError.Outdated(detail: "no occurrence there any more")
+    }
+    // One that does not repeat, and was moved since.
+    return event
   }
 
   /// `YYYY-MM-DD` (+ optional `HH:MM:SS`) → due `DateComponents`, or nil for no

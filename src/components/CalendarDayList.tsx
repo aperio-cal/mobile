@@ -73,6 +73,7 @@ import {
   parentSuffix,
   pendingSuffix,
   prioritySuffix,
+  repeatSuffix,
   progressSuffix,
   recurringSeriesTaskId,
   statusI18nKey,
@@ -1141,15 +1142,13 @@ export function CalendarDayList({
       if (colourName) {
         label += t('mobile.colorLabelSuffix', { name: colourName });
       }
-      if (task.recurrence) {
-        // Announced for ANY recurring task, not only for a read-only future
-        // occurrence. Gating it on the projection meant the row you can
-        // actually act on — today's instance — was the one row that never said
-        // it repeats: a daily task read "open, planned" today and "recurring"
-        // on every other day. That a projection cannot be ticked off is carried
-        // by the row itself, which offers no checkbox and only "open the task".
-        label += t('views.tasks.recurringOccurrence');
-      }
+      // Announced for ANY recurring task, not only for a read-only future
+      // occurrence. Gating it on the projection meant the row you can
+      // actually act on — today's instance — was the one row that never said
+      // it repeats: a daily task read "open, planned" today and "recurring"
+      // on every other day. That a projection cannot be ticked off is carried
+      // by the row itself, which offers no checkbox and only "open the task".
+      label += repeatSuffix(t, task);
       // Effort suffix appended unconditionally (regardless of the visual-sizing
       // toggle) so a screen reader always hears it; '' for medium.
       return (

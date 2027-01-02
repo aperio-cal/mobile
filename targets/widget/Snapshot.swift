@@ -35,6 +35,8 @@ struct WidgetStrings: Decodable {
     let stale: String
     let allDay: String
     let today: String
+    /// How a day is written, in the letters of a `DateFormatter`.
+    let day: String
     /// A template with a `{time}` placeholder.
     let runningUntil: String
     let kindEvent: String
@@ -67,7 +69,7 @@ struct WidgetItem: Decodable {
 /// The version this build understands. A snapshot from a newer app is refused
 /// rather than half-read — the app updates as one unit, but only its own process
 /// restarts promptly, so a mismatch is a real (if brief) state.
-let supportedSnapshotVersion = 2
+let supportedSnapshotVersion = 3
 
 enum SnapshotLoader {
     /// The snapshot on disk, or nil when there is none, it cannot be read, or it

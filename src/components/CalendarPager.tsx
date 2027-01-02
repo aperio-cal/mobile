@@ -72,7 +72,7 @@ export function CalendarPager({
    *  own header under VoiceOver so focus never leaves the pager. */
   periodLabel: string;
   /** The period as VoiceOver says it, when the shown text does not read
-   *  well aloud: "KW 45 · 2. November 2026 – 8. November 2026" is spoken
+   *  well aloud: "KW 45: 02.11.2026 – 08.11.2026" is spoken
    *  "Kalenderwoche 45, 2. bis 8. November 2026". The header's label and the
    *  announcement on each change; `periodLabel` when unset. */
   periodSpoken?: string;
@@ -81,8 +81,8 @@ export function CalendarPager({
    *  its header stays the date. `periodSpoken` when unset. */
   periodAnnouncement?: string;
   /** What makes a page turn, for a screen whose text can change without
-   *  one: the week heading also changes when the week start or the week
-   *  numbers arrive from Settings or a sync round, and that must not sound
+   *  one: the week heading also changes when the week start, the week numbers
+   *  or the date format arrive from Settings or a sync round, and that must not sound
    *  like paging. When set, the period is announced when this key changes;
    *  otherwise whenever the text does. */
   announceKey?: string | number;

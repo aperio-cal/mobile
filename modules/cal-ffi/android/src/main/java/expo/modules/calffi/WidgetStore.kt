@@ -180,10 +180,10 @@ object WidgetStore {
   fun timeText(date: Date, locale: Locale): String =
     DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(date)
 
-  /** A spelled-out day ("Mi., 5. Aug."), or null for today. */
-  fun dayText(date: Date, locale: Locale): String? {
+  /** A day as [pattern] writes it ("Mi., 5. Aug."), or null for today. */
+  fun dayText(date: Date, pattern: String, locale: Locale): String? {
     if (isToday(date)) return null
-    return SimpleDateFormat("EEE, d. MMM", locale).format(date)
+    return SimpleDateFormat(pattern, locale).format(date)
   }
 
   fun isToday(date: Date): Boolean {

@@ -10,7 +10,15 @@ import {
   View,
 } from 'react-native';
 
-import { readErrorMessage, say, tapOpens, type ReminderOverview } from '@aperio/shared';
+import {
+  formatClock,
+  formatNamedDay,
+  localDateKey,
+  readErrorMessage,
+  say,
+  tapOpens,
+  type ReminderOverview,
+} from '@aperio/shared';
 
 import { reminderOverview, type UpcomingReminder } from '../api/reminders';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -57,15 +65,12 @@ export default function RemindersScreen({
   );
 
   const whenLabel = useCallback(
-    (iso: string): string =>
-      new Date(iso).toLocaleString(i18n.language, {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    [i18n.language],
+    (iso: string): string => {
+      const at = localDateKey(new Date(iso));
+      const time = formatClock(iso, i18n.language);
+      return t('dates.namedTime', { day: formatNamedDay(at, i18n.language), time });
+    },
+    [i18n.language, t],
   );
 
   const rowLabel = useCallback(

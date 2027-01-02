@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { calendarWeeks, dateWords, readErrorMessage, say } from '@aperio/shared';
+import { calendarWeeks, dateWords, formatSpan, readErrorMessage, say } from '@aperio/shared';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -19,6 +19,7 @@ import {
   eventInstanceKey,
   labelsLookup,
   coreDoor,
+  localDateKey,
   localTimeZone,
   offersOf,
   pendingSuffix,
@@ -132,7 +133,7 @@ export default function AgendaScreen({
     setWriteError(null);
   }, [range]);
 
-  const { fullDay: fmtFullDate, longDay: fmtShortDate } = dateWords(i18n.language);
+  const { fullDay: fmtFullDate } = dateWords(i18n.language);
   const timeLabel = useCallback(
     ({ dayKey, row }: AgendaRow): string => {
       if (row.event.all_day) return t('views.allDay');
@@ -244,11 +245,15 @@ export default function AgendaScreen({
     [],
   );
 
-  const rangeLabel = useMemo(
-    () =>
-      `${fmtShortDate(range.start)} – ${fmtShortDate(range.end)}`,
-    [fmtShortDate, range],
-  );
+  const rangeKey = localDateKey(range.start);
+  const rangeIn = (seen: boolean) =>
+    formatSpan(rangeKey, localDateKey(range.end), seen, i18n.language);
+  const rangeLabel = rangeIn(true);
+  const rangeSpoken = rangeIn(false);
+  // Read through a ref: the announcement is keyed on the range, and a setting
+  // that arrives late must not sound like paging.
+  const rangeSpokenRef = useRef(rangeSpoken);
+  rangeSpokenRef.current = rangeSpoken;
 
   // Announce the period on navigation (the three-finger swipe / prev-next shift
   // the window silently otherwise). Skip the first render — nothing changed yet.
@@ -261,15 +266,15 @@ export default function AgendaScreen({
       return;
     }
     if (pagerOwnsHeading) return;
-    announce(rangeLabel);
-  }, [rangeLabel, announce, pagerOwnsHeading]);
+    announce(rangeSpokenRef.current);
+  }, [rangeKey, announce, pagerOwnsHeading]);
 
-  // What a write out of this list says, once it has landed or failed. The
-  // failure's line is a write's: neither the re-read nor a refresh it starts
+  // What a write out of this list says, once it has landed or failed. What is to
+  // be read is a write's line: neither the re-read nor a refresh it starts
   // clears it.
   const written = useCallback(
-    (message: string) => {
-      setWriteError(null);
+    (message: string, notice = false) => {
+      setWriteError(notice ? message : null);
       announce(message);
     },
     [announce],
@@ -351,7 +356,11 @@ export default function AgendaScreen({
           <Text style={styles.navButtonText} importantForAccessibility="no">‹</Text>
         </Pressable>
         {!pagerOwnsHeading && (
-          <Text style={styles.rangeHeading} accessibilityRole="header">
+          <Text
+            style={styles.rangeHeading}
+            accessibilityRole="header"
+            accessibilityLabel={rangeSpoken}
+          >
             {rangeLabel}
           </Text>
         )}
@@ -406,6 +415,8 @@ export default function AgendaScreen({
         onPrev={() => stepMonths(-1)}
         onNext={() => stepMonths(1)}
         periodLabel={rangeLabel}
+        periodSpoken={rangeSpoken}
+        announceKey={rangeKey}
       >
       <NotLoaded key={range.start.getTime()} unread={viewOf === range ? view.unread : null} />
       {loading ? (

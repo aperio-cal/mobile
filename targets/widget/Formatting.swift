@@ -25,6 +25,7 @@ var fallbackStrings: WidgetStrings {
             stale: "Keine aktuellen Daten. Öffne Aperio.",
             allDay: "Ganztägig",
             today: "Heute",
+            day: "EEE, d. MMM",
             runningUntil: "Läuft bis {time}",
             kindEvent: "Termin",
             kindTask: "Aufgabe",
@@ -37,6 +38,7 @@ var fallbackStrings: WidgetStrings {
             stale: "No current data. Open Aperio.",
             allDay: "All day",
             today: "Today",
+            day: "EEE, MMM d",
             runningUntil: "Running until {time}",
             kindEvent: "Event",
             kindTask: "Task",
@@ -73,12 +75,15 @@ func timeText(_ raw: String, _ locale: Locale) -> String {
     return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale))
 }
 
-/// A spelled-out day ("Mi., 5. Aug."), or nil for today.
-func dayText(_ raw: String, _ locale: Locale) -> String? {
+/// A day as `pattern` writes it ("Mi., 5. Aug."), or nil for today.
+func dayText(_ raw: String, _ pattern: String, _ locale: Locale) -> String? {
     guard let date = parseInstant(raw), !Calendar.current.isDateInToday(date) else { return nil }
-    return date.formatted(
-        .dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)
-    )
+    let formatter = DateFormatter()
+    // The region's own calendar may be another one than Aperio's.
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.locale = locale
+    formatter.dateFormat = pattern
+    return formatter.string(from: date)
 }
 
 /// True for an event row. The wire format spells the kind as a string so a

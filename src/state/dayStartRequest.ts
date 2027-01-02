@@ -7,6 +7,7 @@
 interface Handlers {
   open: () => void;
   close: () => void;
+  isOpen: () => boolean;
 }
 
 let handlers: Handlers | null = null;
@@ -23,6 +24,11 @@ export function requestDayStartReview(): void {
 export function closeDayStartReview(): void {
   pending = false;
   handlers?.close();
+}
+
+/** Whether the review stands over the screens. */
+export function isDayStartReviewOpen(): boolean {
+  return handlers?.isOpen() ?? false;
 }
 
 /** Answer the requests; an opening asked for before is answered at once.

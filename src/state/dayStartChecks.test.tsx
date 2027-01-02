@@ -17,6 +17,8 @@ const h = vi.hoisted(() => ({
   said: [] as string[],
   /** A sentence that must not be cut off. */
   held: null as Promise<void> | null,
+  /** An editor that is open. */
+  sheet: null as Promise<void> | null,
   notified: [] as unknown[][],
   comesBack: () => {},
   requests: null as { open: () => void; close: () => void } | null,
@@ -44,6 +46,7 @@ vi.mock('../a11y/speechHold', () => ({
   announceAround: (message: string) => h.said.push(message),
   whenNothingHeld: () => h.held ?? Promise.resolve(),
 }));
+vi.mock('../navigation/navigationRef', () => ({ whenNoSheet: async () => h.sheet }));
 vi.mock('../api/logs', () => ({ logLine: async () => {} }));
 vi.mock('./appLockContext', () => ({ useAppLockLocked: () => h.isLocked }));
 vi.mock('./dayStartRequest', () => ({
@@ -94,7 +97,8 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
-  Object.assign(h, { isDue: true, today: '2026-10-18', isLocked: false, held: null });
+  Object.assign(h, { isDue: true, today: '2026-10-18', isLocked: false });
+  Object.assign(h, { held: null, sheet: null });
   for (const list of [h.calls, h.said, h.notified]) list.length = 0;
   h.invalidateData.mockClear();
 });
@@ -216,9 +220,9 @@ describe('the review of the day', () => {
     expect(h.said).toEqual([CHECKING]);
   });
 
-  it('waits for a sentence that must not be cut off', async () => {
+  it.each(['held', 'sheet'] as const)('waits for what is on: %s', async (on) => {
     let over = () => {};
-    h.held = new Promise((resolve) => {
+    h[on] = new Promise((resolve) => {
       over = resolve;
     });
     begins({ opens: true });

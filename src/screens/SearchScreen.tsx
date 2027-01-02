@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 
 import {
+  dateWords,
   eventInstanceKey,
   lastingKey,
   pendingSuffix,
@@ -115,22 +116,9 @@ export default function SearchScreen({ navigation }: RootStackScreenProps<'Searc
     [taskLists],
   );
 
-  const formatDate = useMemo(() => {
-    const dateOnly = new Intl.DateTimeFormat(i18n.language, {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-    const dateTime = new Intl.DateTimeFormat(i18n.language, {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-    return (iso: string, allDay: boolean) =>
-      (allDay ? dateOnly : dateTime).format(new Date(iso));
-  }, [i18n.language]);
+  const words = dateWords(i18n.language);
+  const formatDate = (iso: string, allDay: boolean) =>
+    (allDay ? words.longDay : words.dayAndTime)(new Date(iso));
 
   const sinceDay = typedDayKey(since);
   const untilDay = typedDayKey(until);

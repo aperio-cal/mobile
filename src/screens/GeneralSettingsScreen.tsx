@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   clockText,
+  dateFormatChoices,
   dateWords,
   DAY_WINDOW_ENDS,
   DAY_WINDOW_STARTS,
+  type DateFormat,
   type DayViewMode,
   type LanguageChoice,
   settingChoices,
@@ -77,6 +79,7 @@ export default function GeneralSettingsScreen() {
   const set = useSetSetting();
   useSayWhatWasBrought();
   const choices = settingChoices(settings);
+  const dates = dateFormatChoices(settings, i18n.language);
   // The global default reminder sound (§14.4 root). System/Silent only on mobile
   // — Custom needs an asset store the host lacks; a custom value synced from
   // desktop still round-trips and is shown read-only by SoundSelect.
@@ -304,6 +307,19 @@ export default function GeneralSettingsScreen() {
           ]}
           onChange={(to) => set({ set: 'language', to })}
         />
+      </View>
+
+      <View style={styles.section}>
+        <RadioGroup<DateFormat>
+          label={t('dialogs.settings.general.dateFormatLabel')}
+          labelAsHeading
+          value={dates.chosen}
+          options={dates.choices}
+          onChange={(to) => set({ set: 'dateFormat', to })}
+        />
+        <Text style={styles.hint} accessibilityRole="text">
+          {t('dialogs.settings.general.dateFormatHint')}
+        </Text>
       </View>
 
       <View style={styles.section}>

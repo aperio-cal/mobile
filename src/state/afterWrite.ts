@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef } from 'react';
 export interface AfterWrite {
   /** Read the list again. */
   reload: () => unknown;
-  written: (sentence: string) => void;
+  /** `notice`: the sentence is to be read, not only heard. */
+  written: (sentence: string, notice?: boolean) => void;
   failed: (message: string) => void;
 }
 
@@ -33,7 +34,7 @@ export function useAfterWrite(list: AfterWrite): AfterWrite {
       reload: () => {
         for (const each of [...mounted]) each.current.reload();
       },
-      written: (sentence) => here().written(sentence),
+      written: (...said) => here().written(...said),
       failed: (message) => here().failed(message),
     };
   }, []);

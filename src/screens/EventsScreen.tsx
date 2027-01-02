@@ -90,7 +90,7 @@ export default function EventsScreen({ navigation, route }: RootStackScreenProps
     weekNumbers && crossedWeek
       ? t('views.day.dayWithWeek', { day: dayLabel, week: say(week.name, t) })
       : dayLabel;
-  // Read through a ref: the announcement is keyed on the day, and a week pref
+  // Read through a ref: the announcement is keyed on the day, and a setting
   // that arrives late must not sound like paging.
   const daySpokenRef = useRef(daySpoken);
   daySpokenRef.current = daySpoken;
@@ -109,7 +109,7 @@ export default function EventsScreen({ navigation, route }: RootStackScreenProps
     // A jump to the current task says the day itself (periodAnnounce).
     if (takePeriodAnnounceSkip()) return;
     AccessibilityInfo.announceForAccessibility(daySpokenRef.current);
-  }, [dayLabel, pagerOwnsHeading]);
+  }, [dayKey, pagerOwnsHeading]);
 
   const goToday = useCallback(() => setDay(localMidnight(new Date())), []);
 
@@ -215,6 +215,7 @@ export default function EventsScreen({ navigation, route }: RootStackScreenProps
         onNext={() => stepDay(1)}
         periodLabel={dayLabel}
         periodAnnouncement={daySpoken}
+        announceKey={dayKey}
       >
         <CalendarDayList
           navigation={navigation}

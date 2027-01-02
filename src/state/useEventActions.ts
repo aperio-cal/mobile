@@ -75,7 +75,8 @@ export function useEventActions({
     async (event: CalendarEvent, tellsGuests?: boolean) => {
       const removal = await askAndDeleteEvent(event, t, i18n.language, { tellsGuests });
       if (removal === null) return;
-      (removal.removed ? after.written : after.failed)(removal.said);
+      if (removal.removed) after.written(removal.said, removal.notice);
+      else after.failed(removal.said);
       // One that failed may have landed in part, as a series cut short (277).
       after.reload();
     },

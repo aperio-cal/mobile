@@ -67,6 +67,9 @@ export default function PlanTaskModal({ route, navigation }: RootStackScreenProp
 
   const todayRef = useRef<ViewInstance | null>(null);
 
+  // Words that change while it is open must not load it anew: what was picked would go.
+  const words = useRef(t);
+  words.current = t;
   // Load the task fresh, then drive SR focus onto the Today preset — the most
   // frequently-used action (desktop auto-focuses it).
   useEffect(() => {
@@ -74,8 +77,9 @@ export default function PlanTaskModal({ route, navigation }: RootStackScreenProp
     void getTaskById(taskId, listId).then((loaded) => {
       if (cancelled) return;
       if (!loaded) {
-        setError(t('mobile.taskMissing'));
-        AccessibilityInfo.announceForAccessibility(t('mobile.taskMissing'));
+        const missing = words.current('mobile.taskMissing');
+        setError(missing);
+        AccessibilityInfo.announceForAccessibility(missing);
         return;
       }
       setTask(loaded);
@@ -88,7 +92,7 @@ export default function PlanTaskModal({ route, navigation }: RootStackScreenProp
     return () => {
       cancelled = true;
     };
-  }, [taskId, listId, t]);
+  }, [taskId, listId]);
 
   // Any dismissal refetches the tasks (the desktop DialogState.close behaviour).
   useEffect(() => () => invalidateData(), [invalidateData]);

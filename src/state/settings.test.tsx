@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { coreRule, installHost, readSettings } from '@aperio/shared';
+import { coreRule, installHost, readSettings, type DateFormat } from '@aperio/shared';
 import { hostThat } from '@aperio/shared/testing/host';
 import { storedSettings } from '../testing/settings';
 
@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   said: [] as string[],
   focused: true,
   spoken: 'de',
+  /** How often what has words in it was drawn anew. */
+  drawn: 0,
 }));
 const phone = vi.hoisted(() => ({
   reactNative: () => ({
@@ -40,7 +42,10 @@ vi.mock('../../i18n', () => ({
     get language() {
       return h.spoken;
     },
-    changeLanguage: async (to: string) => void (h.spoken = to),
+    changeLanguage: async (to: string) => {
+      h.spoken = to;
+      h.drawn += 1;
+    },
   },
   detectSystemLanguage: () => 'en',
 }));
@@ -50,7 +55,7 @@ const hooks = async () => await import('./useSettings');
 const stored = { now: coreRule('unset_settings'), refuses: false };
 
 beforeEach(async () => {
-  Object.assign(h, { said: [], focused: true, spoken: 'de' });
+  Object.assign(h, { said: [], focused: true, spoken: 'de', drawn: 0 });
   Object.assign(stored, { now: coreRule('unset_settings'), refuses: false });
   await storedSettings();
   installHost(
@@ -142,5 +147,24 @@ describe('the language of the phone', () => {
     await act(readSettings);
     await pass();
     expect(h.spoken).toBe('de');
+  });
+
+  it('is spoken anew where dates are written otherwise, and only then', async () => {
+    const { useChosenLanguage } = await import('../settings/language');
+    const write = async (dateFormat: DateFormat) => {
+      stored.now = { ...stored.now, language: 'de', dateFormat };
+      await act(readSettings);
+      await pass();
+    };
+    await write('language');
+    const { unmount } = renderHook(() => useChosenLanguage());
+    await pass();
+    expect(h.drawn).toBe(0);
+    await write('dayDots');
+    await write('dayDots');
+    expect([h.spoken, h.drawn]).toEqual(['de', 1]);
+    await write('language');
+    expect(h.drawn).toBe(2);
+    unmount();
   });
 });

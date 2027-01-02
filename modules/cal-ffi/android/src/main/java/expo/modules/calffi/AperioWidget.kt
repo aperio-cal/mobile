@@ -43,7 +43,7 @@ import org.json.JSONObject
 // Android has no lock-screen widgets (dropped after Android 11), so this is the
 // home screen only. The iOS lock-screen pair has no counterpart to build.
 
-private const val SUPPORTED_VERSION = 2
+private const val SUPPORTED_VERSION = 3
 
 /** Rows drawn. The rest stay in the snapshot and move up as the day advances. */
 private const val MAX_ROWS = 5
@@ -159,7 +159,7 @@ private fun whenParts(item: JSONObject, strings: JSONObject?, locale: Locale): L
   val untimed = item.optBoolean("untimed", false)
   val isEvent = item.optString("kind") == "event"
   val parts = mutableListOf<String>()
-  val day = WidgetStore.dayText(at, locale)
+  val day = WidgetStore.dayText(at, strings?.optString("day").orEmpty(), locale)
   if (day != null) {
     parts.add(day)
   } else if (untimed && !isEvent) {

@@ -127,7 +127,7 @@ struct ItemRow: View {
     /// does not have.
     private var whenParts: [String] {
         var parts: [String] = []
-        if let day = dayText(item.at, locale) {
+        if let day = dayText(item.at, strings.day, locale) {
             parts.append(day)
         } else if item.untimed && !isEvent(item) {
             parts.append(strings.today)

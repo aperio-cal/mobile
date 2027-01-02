@@ -395,8 +395,13 @@ function EventForm({
       showSaid(setError, removal.said, removal.said, true);
       return;
     }
+    const goOn = async () => leave(() => navigation.goBack());
+    if (removal.notice && isOpen.current) {
+      setNotice({ said: removal.said, goOn });
+      return;
+    }
     AccessibilityInfo.announceForAccessibility(removal.said);
-    leave(() => navigation.goBack());
+    await goOn();
   };
 
   // Every way out of the notice goes on as its Close does, once: the header's button, the

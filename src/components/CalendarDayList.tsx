@@ -954,12 +954,12 @@ export function CalendarDayList({
     [],
   );
 
-  // What a write out of this list says, once it has landed or failed. The
-  // failure's line is a write's: neither the re-read nor a refresh it starts
+  // What a write out of this list says, once it has landed or failed. What is to
+  // be read is a write's line: neither the re-read nor a refresh it starts
   // clears it.
   const written = useCallback(
-    (message: string) => {
-      setWriteError(null);
+    (message: string, notice = false) => {
+      setWriteError(notice ? message : null);
       announce(message);
     },
     [announce],

@@ -68,6 +68,7 @@ import { DescriptionLinks } from '../components/DescriptionLinks';
 import { SignatureButton } from '../components/SignatureButton';
 import { FormScrollView } from '../components/FormScrollView';
 import { SelectFieldButton } from '../components/SelectFieldButton';
+import { ReadOnlyField } from '../components/ReadOnlyField';
 import { RemindersEditor } from '../components/RemindersEditor';
 import { SegmentedSelect } from '../components/SegmentedSelect';
 import { SoundSelect } from '../components/SoundSelect';
@@ -865,6 +866,12 @@ export default function TaskEditorModal({
             setForm((f) => taskFormRepeating(f, to, taskLists));
           }}
           onStep={step}
+        />
+      )}
+      {shown.repeat_to_read && (
+        <ReadOnlyField
+          label={t('dialogs.task.recurrence.label')}
+          value={say(shown.repeat_to_read, t, i18n.language)}
         />
       )}
 

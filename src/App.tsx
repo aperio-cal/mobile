@@ -52,6 +52,7 @@ import { selfTestWords } from './state/selfTest';
 import { usePendingNews } from './state/usePendingNews';
 import { useChosenLanguage } from './settings/language';
 import { useInFront } from './state/useInFront';
+import { useSyncQuestion } from './state/useSyncQuestion';
 import { useSyncFlag, useSyncNews } from './state/useSyncStanding';
 import AccountsScreen from './screens/AccountsScreen';
 import ContactEditorModal from './screens/ContactEditorModal';
@@ -668,6 +669,7 @@ function AppContent() {
   const pending = usePendingValue((list) => list?.needs_you ?? 0);
   // What has to be known of a round is said, and flagged on the settings tab.
   useSyncNews();
+  useSyncQuestion();
   const syncFlag = useSyncFlag();
   // Hide the native tab bar on every drill-down screen (it belongs only on the
   // four tab roots), so VoiceOver can't reach it from a sub-screen's content.

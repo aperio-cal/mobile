@@ -65,6 +65,19 @@ export function openPendingChanges(): void {
   navigateNested(...at, shownSheet.params);
 }
 
+/** Whether a sheet is in front, as the editors are. */
+export function isSheetOpen(): boolean {
+  if (!navigationRef.isReady()) return false;
+  const options = navigationRef.getCurrentOptions() as { presentation?: string } | undefined;
+  return options?.presentation === 'modal';
+}
+
+/** Until no sheet is in front, nor what else `isOpen` knows of: for what comes up by itself,
+ *  and would do so amid what is typed there. */
+export async function whenNoSheet(isOpen = isSheetOpen): Promise<void> {
+  while (isOpen()) await new Promise((resolve) => setTimeout(resolve, 500));
+}
+
 /** Until the navigation can take a screen: at once once it is up, a moment
  *  when what asks (a shared file, a tapped notification) started the app. */
 export async function whenNavigationReady(): Promise<void> {

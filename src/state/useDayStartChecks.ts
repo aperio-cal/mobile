@@ -6,6 +6,7 @@ import { beginDay, errorWireText, isDayDue, say, todayIsoKey } from '@aperio/sha
 
 import { announceAround, whenNothingHeld } from '../a11y/speechHold';
 import { logLine } from '../api/logs';
+import { whenNoSheet } from '../navigation/navigationRef';
 import { useAppLockLocked } from './appLockContext';
 import { onDayStartReviewRequests } from './dayStartRequest';
 import { whenDeviceAccessSettled } from './deviceAccessGate';
@@ -114,8 +115,13 @@ export function useDayStartChecks(): { review: ReviewOnScreen; closeReview: () =
     } catch (err) {
       void logLine('warn', `the day could not begin: ${errorWireText(err)}`);
     }
-    // The review takes the focus, which would cut off a sentence that is said only once.
-    if (opens || isAsked.current) await whenNothingHeld();
+    if (opens || isAsked.current) {
+      // iOS shows no modal over a sheet, and never tries again; nor does it come amid what is
+      // typed there.
+      await whenNoSheet();
+      // The review takes the focus, which would cut off a sentence that is said only once.
+      await whenNothingHeld();
+    }
     runs.current = false;
     const all = said.join(' ');
     if (lockedNow.current) {
@@ -139,6 +145,7 @@ export function useDayStartChecks(): { review: ReviewOnScreen; closeReview: () =
           void run();
         },
         close: closeReview,
+        isOpen: () => isOpen.current,
       }),
     [closeReview, run],
   );

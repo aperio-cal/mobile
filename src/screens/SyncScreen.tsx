@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -39,12 +39,13 @@ import { beginQuestions } from '../state/askQuestion';
 import { useRefreshFailures } from '../state/useRefreshFailures';
 import { useSyncActions } from '../state/useSyncActions';
 import { useSyncPage } from '../state/useSyncPage';
+import { useIsAnsweringSync } from '../state/useSyncQuestion';
 import { useSyncStanding } from '../state/useSyncStanding';
 import { useThemedStyles, type ThemeColors } from '../theme';
 
 const announce = (message: string) => AccessibilityInfo.announceForAccessibility(message);
 
-type Work = 'compact' | 'disconnect' | 'resume' | 'passphrase' | 'disable' | 'enable' | 'adopt';
+type Work = 'compact' | 'disconnect' | 'answer' | 'passphrase' | 'disable' | 'enable';
 
 /**
  * Settings → Sync (DESIGN-core-frontends.md §3.39): how the sync stands, which account holds
@@ -74,11 +75,14 @@ export default function SyncScreen() {
 
   const statusLineRef = useRef<TextInstance>(null);
   const encryptionLineRef = useRef<TextInstance>(null);
-  const adoptBannerRef = useRef<TextInstance>(null);
+  const questionRef = useRef<TextInstance>(null);
 
   // One change at a time: it waits for a round that runs, which may take minutes. While
   // something is asked, nothing is on its way.
-  const [working, setWorking] = useState<Work | null>(null);
+  const [changing, setChanging] = useState<Work | null>(null);
+  // Its question may have been answered in the alert.
+  const isAnswering = useIsAnsweringSync();
+  const working = changing ?? (isAnswering ? 'answer' : null);
   /** The round asked for here. */
   const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,12 +94,13 @@ export default function SyncScreen() {
     passphrase: [setOldPassphrase, setNewPassphrase],
     disable: [setOldPassphrase, setNewPassphrase],
     enable: [setFirstPassphrase],
-    adopt: [setItsPassphrase],
+    answer: [setItsPassphrase],
   };
 
   /**
    * One change, said once it is through. `goes` names the line for the cursor where the
-   * button it was asked for with has gone. Its new text is read first, and what came
+   * button it was asked for with has gone; where the sync waits for something since then,
+   * that is what stands there. Its new text is read first, and what came
    * of it is said after that, or the read-out would cut it off.
    */
   const change = async (
@@ -108,15 +113,17 @@ export default function SyncScreen() {
     // asking by that.
     const asker = asksIfNeeded(() => beginQuestions(t, language));
     setError(null);
-    setWorking(work);
-    const told = await doing(askedBetween(asker, (is) => setWorking(is ? work : null)));
+    setChanging(work);
+    const told = await doing(askedBetween(asker, (is) => setChanging(is ? work : null)));
     if (told !== null) {
       await Promise.all([readSyncStanding().catch(() => {}), readAgain()]);
     }
-    setWorking(null);
+    setChanging(null);
     if (told === null) return;
     const { said, stands } = told;
-    const line = navigation.isFocused() ? goes(stands) : null;
+    const asksNow = question === null && syncStanding()?.question != null;
+    const lands = asksNow ? questionRef : goes(stands);
+    const line = navigation.isFocused() ? lands : null;
     if (line !== null) landSoonOn(line);
     if (stands === 'nothing') {
       // TalkBack reads the line of the error in any case.
@@ -143,15 +150,24 @@ export default function SyncScreen() {
     );
   };
 
-  // The cursor goes to the banner that asks for the passphrase where somebody opened this
-  // screen, or asked for the round that met it. A round nobody asked for leaves it alone.
-  const landOnAdoptBanner = useCallback(() => {
-    if (syncStanding()?.last_error_code !== 'encryption_required') return;
-    if (navigation.isFocused()) landSoonOn(adoptBannerRef);
+  // The cursor goes to what the sync waits for where somebody opened this screen, or asked
+  // for the round that met it. A round nobody asked for leaves it alone.
+  const landOnQuestion = useCallback(() => {
+    if (syncStanding()?.question == null) return;
+    if (navigation.isFocused()) landSoonOn(questionRef);
   }, [navigation]);
+  const question = status?.question ?? null;
+  // What was answered in the alert is through: its question has gone, with the cursor on it.
+  const wasAnswering = useRef(false);
+  useEffect(() => {
+    const isThrough = wasAnswering.current && !isAnswering;
+    wasAnswering.current = isAnswering;
+    if (!isThrough || syncStanding()?.question != null) return;
+    if (navigation.isFocused()) landSoonOn(statusLineRef);
+  }, [isAnswering, navigation]);
   useFocusEffect(
     useCallback(() => {
-      readSyncStanding().then(landOnAdoptBanner, (err: unknown) =>
+      readSyncStanding().then(landOnQuestion, (err: unknown) =>
         console.warn('how the sync stands cannot be read', err),
       );
       cacheRefreshStatus().then(setCacheStatus, () => setCacheStatus(null));
@@ -159,7 +175,7 @@ export default function SyncScreen() {
         (accounts) => setHasExternalAccounts(accounts.some((a) => a.adapter_kind !== 'local')),
         () => {},
       );
-    }, [landOnAdoptBanner]),
+    }, [landOnQuestion]),
   );
   // How a pass over the accounts goes, while this is in front.
   useFocusEffect(useCallback(() => onHostEvent('cache_refresh', setCacheStatus), []));
@@ -196,7 +212,7 @@ export default function SyncScreen() {
     } catch (err) {
       // The host says it.
       setError(roundFailedSaid(err, t));
-      landOnAdoptBanner();
+      landOnQuestion();
     } finally {
       setIsSyncing(false);
     }
@@ -281,6 +297,11 @@ export default function SyncScreen() {
             ? t('mobile.loading')
             : lastSynced}
       </Text>
+      {page?.unread && (
+        <Text style={styles.warning} accessibilityRole="text">
+          {words(page.unread)}
+        </Text>
+      )}
 
       {error != null && (
         <Text style={styles.error} accessibilityRole="text" accessibilityLiveRegion="assertive">
@@ -321,19 +342,26 @@ export default function SyncScreen() {
         </View>
       )}
 
-      {/* §19.10 — this device was away for too long. */}
-      {status?.stale_device_since != null && (
+      {/* Until it is answered nothing is synced. */}
+      {question && (
         <View style={styles.field}>
-          <Text style={styles.label} accessibilityRole="header">
-            {t('syncStaleResume.title')}
+          <Text ref={questionRef} style={styles.label} accessibilityRole="header">
+            {words(question.title)}
           </Text>
           <Text style={styles.hint} accessibilityRole="text">
-            {t('syncStaleResume.mergeHint')}
+            {words(question.text)}
           </Text>
+          {question.passphrase &&
+            passphrase(words(question.passphrase), itsPassphrase, setItsPassphrase)}
           {button(
-            t('syncStaleResume.actionContinue'),
-            () => void change('resume', actions.resume, goneOnceDone),
-            { work: 'resume', running: t('syncStaleResume.applying'), isMain: true },
+            words(question.yes),
+            () =>
+              void change(
+                'answer',
+                (asker) => actions.answer(question.about, itsPassphrase, asker),
+                goneOnceDone,
+              ),
+            { work: 'answer', running: words(question.busy_label), isMain: true },
           )}
         </View>
       )}
@@ -343,24 +371,6 @@ export default function SyncScreen() {
         <Text style={styles.error} accessibilityRole="text">
           {of('errorPrefix')}: {words(status.failure)}
         </Text>
-      )}
-
-      {/* Another device encrypted the dataset. */}
-      {status?.last_error_code === 'encryption_required' && (
-        <View style={styles.field}>
-          <Text ref={adoptBannerRef} style={styles.label} accessibilityRole="header">
-            {of('adoptRemoteE2eTitle')}
-          </Text>
-          <Text style={styles.hint} accessibilityRole="text">
-            {of('adoptRemoteE2eHint')}
-          </Text>
-          {passphrase(of('adoptRemoteE2ePassphraseLabel'), itsPassphrase, setItsPassphrase)}
-          {button(
-            of('adoptRemoteE2eAction'),
-            () => void changeEncryption('adopt', () => actions.goAlong(itsPassphrase)),
-            { work: 'adopt', running: of('adoptRemoteE2eRunning'), isMain: true },
-          )}
-        </View>
       )}
 
       {status?.configured &&
@@ -422,7 +432,7 @@ export default function SyncScreen() {
           {status.e2e_enabled ? of('credentialsSyncedNote') : of('credentialsLocalNote')}
         </Text>
       )}
-      {status?.configured && status.e2e_enabled && (
+      {status?.configured && !question && status.e2e_enabled && (
         <View style={styles.field}>
           <Text style={styles.label} accessibilityRole="header">
             {of('passphraseChangeTitle')}
@@ -451,7 +461,7 @@ export default function SyncScreen() {
           )}
         </View>
       )}
-      {status?.configured && !status.e2e_enabled && (
+      {status?.configured && !question && !status.e2e_enabled && (
         <View style={styles.field}>
           <Text style={styles.label} accessibilityRole="header">
             {of('enableE2eTitle')}
